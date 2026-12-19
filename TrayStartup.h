@@ -43,12 +43,16 @@ public:
         DWORD n=GetModuleFileNameW(nullptr,exe,MAX_PATH);
         init(n);
     }
-#ifdef TRAY_SETTINGS_TEST
     TrayStartup(LPCWSTR app,LPCWSTR path):name(app) {
         StringCchCopyW(exe,MAX_PATH,path);
         init(wcslen(exe));
     }
-#endif
+    bool enabled() const { return shown==On; }
+    bool conflict() const { return shown==Conflict; }
+    bool change() const {
+        return shown!=Conflict && inspect()==shown && (shown==On?DeleteFileW(file):link(true)) &&
+               inspect()==(shown==On?Off:On);
+    }
 private:
     void init(DWORD n) {
         wchar_t dir[MAX_PATH];
@@ -61,8 +65,7 @@ public:
         AppendMenuW(menu,shown==On?MF_CHECKED:0,id,L"Start with Windows");
     }
     void toggle(HWND owner) const {
-        if (shown==Conflict || inspect()!=shown || !(shown==On?DeleteFileW(file):link(true)) ||
-            inspect()!=(shown==On?Off:On))
+        if (!change())
             MessageBoxW(owner,L"Could not change startup settings. Check the shortcut and permissions in your Startup folder.",name,MB_ICONWARNING);
     }
 };

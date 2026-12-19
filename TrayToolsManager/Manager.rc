@@ -1,0 +1,29 @@
+#include <windows.h>
+#define TRAY_APP TrayToolsManager
+#include "../TrayVersion.rc"
+1 ICON "TrayTools.ico"
+1 24 "app.manifest"
+#define ROW(i,y,name) \
+ LTEXT name,-1,14,y+3,100,12 \
+ LTEXT "",100+i,118,y+3,80,12 \
+ PUSHBUTTON "Start",200+i,200,y,63,18 \
+ CONTROL "Start with Windows",300+i,"Button",WS_TABSTOP | BS_CHECKBOX,278,y,110,18
+1 DIALOGEX 0,0,398,251
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "TrayTools Manager"
+FONT 9,"Segoe UI"
+BEGIN
+ ICON 1,-1,14,12,22,22
+ LTEXT "TrayTools Manager",10,44,10,330,14
+ LTEXT "Closing this window leaves your tools running.",11,44,25,342,12
+ CONTROL "",-1,"Static",SS_ETCHEDHORZ,14,44,370,1
+ ROW(0,53,"TrayAudio")
+ ROW(1,80,"TrayMediaControl")
+ ROW(2,107,"TrayNetwork")
+ ROW(3,134,"TrayPointer")
+ ROW(4,161,"TrayProjector")
+ ROW(5,188,"TrayShortcut")
+ CONTROL "",-1,"Static",SS_ETCHEDHORZ,14,215,370,1
+ LTEXT "TrayTools  0.5",-1,14,228,175,12
+ PUSHBUTTON "Close",IDCANCEL,321,223,63,18
+END
