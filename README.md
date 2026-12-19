@@ -1,8 +1,10 @@
 # TrayTools 🧰
 
-Four small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, or check network quality without opening a full application window.
+Five small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, check network quality, or highlight your pointer without opening a full application window.
 
 Each tool runs from a single executable. Pick the ones you need. There is no installer, shared launcher, or background service.
+
+**Building a new tool?** Keep the main action one click away and let the process sleep whenever it can. See the [TrayTools design philosophy](PHILOSOPHY.md) for shared conventions, resource targets, and release checks.
 
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
@@ -10,6 +12,7 @@ Each tool runs from a single executable. Pick the ones you need. There is no ins
 | [TrayMediaControl](#traymediacontrol) | Play or pause the current media session | Set the mouse wheel volume step |
 | [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
+| [TrayPointer](TrayPointer/README.md) | Toggle the halo or laser dot | Find the cursor and configure shake detection, cursor growth, and click indicators |
 
 ## Getting started
 
@@ -17,7 +20,7 @@ Each tool runs from a single executable. Pick the ones you need. There is no ins
 2. Open the folder for the utility you want and run the executable with the same name, such as [TrayMediaControl.exe](TrayMediaControl/TrayMediaControl.exe).
 3. Look for its icon near the clock. If Windows hides it, open the tray overflow menu. Right-click the icon for settings or **Exit**.
 
-**Start with Windows** is optional for each tool. TrayAudio, TrayMediaControl, and TrayProjector use individual shortcuts in your Startup folder. TrayNetwork uses the current user's registry Run key. Turn startup off before moving an executable, then enable it again from the new location.
+**Start with Windows** is optional for each tool. TrayAudio, TrayMediaControl, TrayProjector, and TrayPointer use individual shortcuts in your Startup folder. TrayNetwork uses the current user's registry Run key. Turn startup off before moving an executable, then enable it again from the new location.
 
 ## TrayAudio
 
@@ -68,11 +71,14 @@ Exit the tool you are rebuilding, then run its build script from the repository 
 .\TrayMediaControl\build.cmd
 .\TrayProjector\build.cmd
 .\TrayNetwork\build.cmd
+.\TrayPointer\build.cmd
 ```
 
 Each script writes the executable into its own project folder. Only the matching C++ build is needed for normal use. The older TrayAudio binaries and C# source are legacy versions.
 
 ### Checks
+
+- `TrayPointer\test.cmd` checks gesture timing, growth, input registration and overlay handle counts without changing preferences.
 
 - `TrayMediaControl\test.cmd` checks volume steps, saved settings, and access to the current media session without changing volume.
 - `TrayProjector\test.cmd` checks display detection and requests validation of both layouts without applying them. A single-screen setup may reject both layouts.
