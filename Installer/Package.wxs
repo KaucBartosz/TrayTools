@@ -90,7 +90,7 @@
         <Control Id="TrayMediaControl" Type="CheckBox" X="22" Y="96" Width="135" Height="16" Property="PickTrayMediaControl" CheckBoxValue="1" Text="TrayMediaControl"/>
         <Control Id="Desc1" Type="Text" X="160" Y="98" Width="190" Height="15" Text="Sterowanie odtwarzaniem"/>
         <Control Id="TrayNetwork" Type="CheckBox" X="22" Y="120" Width="135" Height="16" Property="PickTrayNetwork" CheckBoxValue="1" Text="TrayNetwork"/>
-        <Control Id="Desc2" Type="Text" X="160" Y="122" Width="190" Height="15" Text="Monitor połączenia"/>
+        <Control Id="Desc2" Type="Text" X="160" Y="122" Width="190" Height="15" Text="Domyślny ping do Cloudflare i Google"/>
         <Control Id="TrayPointer" Type="CheckBox" X="22" Y="144" Width="135" Height="16" Property="PickTrayPointer" CheckBoxValue="1" Text="TrayPointer"/>
         <Control Id="Desc3" Type="Text" X="160" Y="146" Width="190" Height="15" Text="Wyróżnianie kursora"/>
         <Control Id="TrayProjector" Type="CheckBox" X="22" Y="168" Width="135" Height="16" Property="PickTrayProjector" CheckBoxValue="1" Text="TrayProjector"/>

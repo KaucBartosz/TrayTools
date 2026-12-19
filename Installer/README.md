@@ -19,3 +19,9 @@ $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 The MSI is in `dist`. Distribute the MSI without its debugging symbols. The tests compare the extracted payload with the build, check the manager using temporary shortcuts, and open the MSI selection dialog three times without installing. For a release, also test installation, Start search, sign-in, changing components and uninstall in a clean Windows profile. Sign the release binaries and MSI with your publishing certificate. For a major upgrade increment the MSI version and generate a new ProductCode while keeping UpgradeCode and existing component GUIDs stable.
 
 The logo source is [TrayTools.svg](../TrayToolsManager/TrayTools.svg). To regenerate the included PNG and ICO run `python TrayToolsManager/icon.py` with PyMuPDF and Pillow.
+
+## Code signing policy
+
+[Code signing policy](../CODE_SIGNING.md) · [Privacy policy](../PRIVACY.md) · [SignPath setup](SignPath.md)
+
+The public 0.5.0 installer is unsigned. TrayNetwork sends ICMP probes to Cloudflare and, on failure, Google by default when running. Deselect it to skip installation or disable **Monitor ping** in its menu.

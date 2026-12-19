@@ -99,3 +99,7 @@ Each script writes the executable into its own project folder. Only the matching
 
 
 ### Inspired by ❤️ - https://github.com/krisgfx9/Wireless-Device-Battery-Monitor
+
+## Code signing policy
+
+Version 0.5.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.
