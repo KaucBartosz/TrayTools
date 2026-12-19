@@ -3,6 +3,37 @@ $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot\.."
 try {
     $msi = (Resolve-Path -LiteralPath $Package).Path
+    [xml]$spec = Get-Content Installer/Package.wxs -Raw
+    [xml]$programs = Get-Content Installer/programs.xml -Raw
+    [xml]$packageConfig = Get-Content Installer/installer.xml -Raw
+    $rules = $programs.'artifact-configuration'.'zip-file'.'pe-file'
+    $rule = $packageConfig.'artifact-configuration'.'zip-file'.'msi-file'
+    $exes = Get-ChildItem .build/stage/Tray*/Tray*.exe
+    if ((Compare-Object $rules.path $exes.Name) -or $rule.path -ne (Split-Path $msi -Leaf)) {
+        throw 'SignPath file list differs from the build'
+    }
+    foreach ($pe in $rules) {
+        if ($pe.'product-name' -ne 'TrayTools' -or $pe.'product-version' -ne $spec.Wix.Package.Version) {
+            throw 'Update SignPath program metadata'
+        }
+    }
+    $wi = New-Object -ComObject WindowsInstaller.Installer
+    $db = $wi.OpenDatabase($msi,0)
+    $info = $db.SummaryInformation(0)
+    if ($info.Property(3) -ne $rule.subject -or $info.Property(4) -ne $rule.author) {
+        throw 'MSI summary differs from SignPath configuration'
+    }
+    foreach ($key in 'ProductName','ProductVersion') {
+        $view = $db.OpenView("SELECT Value FROM Property WHERE Property = '$key'")
+        $view.Execute()
+        $value = $view.Fetch().StringData(1)
+        $view.Close()
+        if (($key -eq 'ProductName' -and $value -ne 'TrayTools') -or
+            ($key -eq 'ProductVersion' -and $value -ne $spec.Wix.Package.Version)) {
+            throw "Unexpected MSI $key"
+        }
+    }
+    Write-Host 'SignPath artifact names and metadata match the build.'
     $dir = ".build\verify-$([guid]::NewGuid())"
     & .build\tools\wix.exe msi decompile $msi -x $dir -o "$dir.wxs"
     if ($LASTEXITCODE) { throw 'MSI extraction failed' }
