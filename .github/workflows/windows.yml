@@ -1,0 +1,115 @@
+name: Windows build and SignPath
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Request manual SignPath approval for EXEs and MSI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/master' && github.repository == 'KaucBartosz/TrayTools' }}
+    steps:
+      - name: Check signing prerequisites
+        if: inputs.sign
+        env:
+          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_POLICY_SLUG }}
+        run: |
+          if ($env:SIGN -ne 'true' -or $env:ENABLED -ne 'true' -or !$env:ORG -or !$env:PROJECT -or !$env:POLICY) {
+            throw 'Signing requires the upstream master branch and completed SignPath enrollment.'
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        id: msys
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+          update: true
+          cache: false
+      - name: Select MinGW-w64
+        run: '"${{ steps.msys.outputs.msys2-location }}\ucrt64\bin" >> $env:GITHUB_PATH'
+      - name: Compile from source, verify metadata and test
+        run: |
+          ./Installer/build.ps1
+          ./Installer/test.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: programs
+        with:
+          name: unsigned-programs
+          path: .build/portable/*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: env.SIGN != 'true'
+        with:
+          name: unsigned-installer
+          path: dist/*.msi
+          if-no-files-found: error
+      - name: Request programs signing and wait for approval
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/programs
+      - name: Check signed EXEs, repackage and compare the extracted payload
+        if: env.SIGN == 'true'
+        run: |
+          ./Installer/build.ps1 -SignedDirectory signed/programs
+          ./Installer/test.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: env.SIGN == 'true'
+        id: package
+        with:
+          name: installer-for-signing
+          path: dist/*.msi
+          if-no-files-found: error
+      - name: Request installer signing and wait for approval
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.package.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/installer
+      - name: Verify the signed MSI and generate checksums
+        if: env.SIGN == 'true'
+        run: |
+          ./Installer/verify.ps1 -Directory signed/installer -Signed -Installer
+          $msi = (Get-ChildItem signed/installer/*.msi).FullName
+          ./Installer/test.ps1 -Package $msi
+          Get-ChildItem signed -File -Recurse | Sort-Object Name | ForEach-Object {
+            '{0}  {1}/{2}' -f (Get-FileHash $_).Hash.ToLowerInvariant(),$_.Directory.Name,$_.Name
+          } | Set-Content signed/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: env.SIGN == 'true'
+        with:
+          name: verified-release
+          path: signed/
+          if-no-files-found: error

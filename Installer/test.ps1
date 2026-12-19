@@ -1,7 +1,8 @@
+param([string]$Package = "dist/TrayTools-0.5.0-x64.msi")
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot\.."
 try {
-    $msi = (Resolve-Path dist\TrayTools-0.5.0-x64.msi).Path
+    $msi = (Resolve-Path -LiteralPath $Package).Path
     $dir = ".build\verify-$([guid]::NewGuid())"
     & .build\tools\wix.exe msi decompile $msi -x $dir -o "$dir.wxs"
     if ($LASTEXITCODE) { throw 'MSI extraction failed' }

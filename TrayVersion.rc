@@ -14,7 +14,7 @@ BEGIN
    VALUE "FileDescription", STRINGIFY(TRAY_APP)
    VALUE "FileVersion", "0.5"
    VALUE "ProductName", "TrayTools"
-   VALUE "ProductVersion", "0.5"
+   VALUE "ProductVersion", "0.5.0"
   END
  END
  BLOCK "VarFileInfo"
