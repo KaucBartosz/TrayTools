@@ -24,7 +24,7 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 | [TrayMediaControl](#traymediacontrol) | Play or pause the current media session | Set the mouse wheel volume step |
 | [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
-| [TrayPointer](TrayPointer/README.md) | Toggle the halo or laser dot | Find the cursor and configure shake detection, cursor growth, and click indicators |
+| [TrayPointer](TrayPointer/README.md) | Toggle Halo, Laser dot, or Circle | Find the cursor and configure shake detection, cursor growth, and click indicators |
 | [TrayShortcut](TrayShortcut/README.md) | Open a shortcut or expand a drawer | Organize drawers, customize shortcuts and import or export layouts |
 
 **Building a new tool?** Keep the main action one click away and let the process sleep whenever it can. See the [TrayTools design philosophy](PHILOSOPHY.md) for shared conventions, resource targets, and release checks.
@@ -116,4 +116,4 @@ Each script writes the executable into its own project folder. Only the matching
 
 ## Code signing policy
 
-Version 0.5.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.
+Version 0.6.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.

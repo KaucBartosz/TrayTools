@@ -25,13 +25,16 @@ enum Option { Highlight,Style,Clicks,Shake,Grow,Sensitivity,Duration,RingColor,R
               Shortcut,Color,Size,Opacity,Count };
 struct Setting { LPCWSTR label; int value, maximum; };
 Setting settings[Count]={
-    {L"Highlight pointer",0,1},{L"Pointer style",0,1},{L"Show mouse clicks",0,1},
+    {L"Highlight pointer",0,1},{L"Pointer style",0,2},{L"Show mouse clicks",0,1},
     {L"Shake to find cursor",0,1},{L"Grow cursor while shaking",0,1},
     {L"Shake sensitivity",1,2},{L"Locator duration",1,2},{L"Ring color",0,3},
     {L"Ring size",1,2},{L"Find cursor shortcut",0,1},
     {L"Color",1,3},{L"Size",1,sizeCount-1},{L"Opacity",1,2}
 };
 int get(Option opt) { return settings[opt].value; }
+constexpr Shape styles[]={Halo,Laser,Circle};
+Shape pointerShape() { return styles[get(Style)]; }
+int pointerDiameter(int i) { return pointerShape()==Laser?sizes[i].dot:sizes[i].halo; }
 int duration() { return durations[get(Duration)]; }
 void warning(LPCWSTR message) { MessageBoxW(Tray::hwnd,message,name,MB_ICONWARNING); }
 bool hotkey() {
@@ -112,9 +115,7 @@ void draw() {
             pointer.show(p,{Ring,rings[get(RingSize)],dpi,colors[get(RingColor)],255,
                         steps?ci.hCursor:nullptr,steps},alpha);
         } else {
-            bool laser=get(Style);
-            auto size=sizes[get(Size)];
-            pointer.show(p,{laser?Laser:Halo,laser?size.dot:size.halo,dpi,
+            pointer.show(p,{pointerShape(),pointerDiameter(get(Size)),dpi,
                          colors[get(Color)],opacities[get(Opacity)],nullptr,0});
         }
     } else {
@@ -186,7 +187,7 @@ void updateIcon() {
     });
     wchar_t tip[128];
     StringCchPrintfW(tip,128,L"TrayPointer | Click to %ls %ls%ls%ls%ls",
-        get(Highlight)?L"hide":L"show",get(Style)?L"laser":L"halo",
+        get(Highlight)?L"hide":L"show",pointerShape()==Circle?L"circle":pointerShape()==Laser?L"laser":L"halo",
         get(Shake)?(get(Grow)?L" | Shake + grow":L" | Shake"):L"",
         get(Clicks)?L" | Clicks":L"",get(Shortcut)?L" | Ctrl+Alt+P":L"");
     Tray::show(icon,tip);
@@ -226,7 +227,7 @@ void sizeMenu(HMENU parent) {
     HMENU sub=CreatePopupMenu();
     for (int i:sizeOrder) {
         wchar_t label[32];
-        int diameter=get(Style)?sizes[i].dot:sizes[i].halo;
+        int diameter=pointerDiameter(i);
         StringCchPrintfW(label,32,L"%d DIP%ls",diameter,i==1?L" (default)":L"");
         AppendMenuW(sub,get(Size)==i?MF_CHECKED:0,command(Size,i),label);
     }
@@ -251,7 +252,7 @@ void menu() {
     AppendMenuW(root,0,1,L"Find cursor now");
     AppendMenuW(root,MF_SEPARATOR,0,nullptr);
     toggle(root,Highlight);
-    choices(root,Style,{L"Halo",L"Laser dot"});
+    choices(root,Style,{L"Halo",L"Laser dot",L"Circle"});
     toggle(root,Clicks);
     choices(appearance,Color,palette);
     sizeMenu(appearance);
@@ -293,8 +294,11 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
         [&]{Tray::show(Tray::data.hIcon,Tray::data.szTip);},
         [&]{PostMessageW(h,Tray::callback,1,WM_RBUTTONUP);},
         [&](const TrayActions::Request& req){
-            return Bridge::respond((HWND)w,Tray::data.hIcon,!get(Highlight)?L"Pointer off":get(Style)?L"Laser enabled":L"Halo enabled",
-                get(Highlight) && (req.command==TrayActions::Laser)==bool(get(Style))?colors[get(Color)]:0xb0b9c9);
+            bool active=(req.command==TrayActions::Laser && pointerShape()==Laser) ||
+                        (req.command==TrayActions::Halo && pointerShape()==Halo);
+            LPCWSTR status=pointerShape()==Circle?L"Circle enabled":pointerShape()==Laser?L"Laser enabled":L"Halo enabled";
+            return Bridge::respond((HWND)w,Tray::data.hIcon,get(Highlight)?status:L"Pointer off",
+                get(Highlight) && active?colors[get(Color)]:0xb0b9c9);
         },[](int){return false;},response)) return response;
     if(msg==WM_COPYDATA){
         auto req=TrayActions::parse(l,TrayActions::Halo,TrayActions::Find);

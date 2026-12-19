@@ -79,12 +79,12 @@ Locator settings
 
 | Presentation feature | Intended behavior |
 | --- | --- |
-| Highlight pointer | Toggle a translucent halo. Off at startup unless previously enabled. |
-| Pointer style | Choose a halo or a small laser dot. Keep the system pointer visible. |
+| Highlight pointer | Toggle the selected style. Off at startup unless previously enabled. |
+| Pointer style | Choose Halo, Laser dot, or Circle. Circle draws a 3 DIP outline with a transparent center. The system pointer stays visible. |
 | Show mouse clicks | Mark left and right clicks with distinct rings that stay at the click position as the pointer moves. Off by default. |
-| Appearance | Adjust color, size, and opacity. Size shows nine diameters for the selected style. Halo ranges from 24 to 104 DIP (default 52), laser from 5 to 24 DIP (default 12). Switching styles keeps the same relative size. |
+| Appearance | Adjust color, size, and opacity. Size shows nine diameters for the selected style. Halo and Circle range from 24 to 104 DIP (default 52), Laser dot from 5 to 24 DIP (default 12). Switching styles keeps the same relative size. |
 
-The locator temporarily takes visual priority over the halo or laser dot. It must not change the selected style or the saved on/off state.
+The locator temporarily takes visual priority over the selected style. It must not change the selected style or the saved on/off state.
 
 ## Implementation and resource targets
 
@@ -102,7 +102,7 @@ The locator temporarily takes visual priority over the halo or laser dot. It mus
 | --- | --- | --- |
 | All off or shortcut only | No mouse input | None while idle |
 | Shake detection | Movement and button state | Compare event timestamps without polling |
-| Halo or laser | Movement | None for a steady effect |
+| Halo, Laser dot, or Circle | Movement | None for a steady effect |
 | Click indicators | Button events only where supported | Only while marks are visible |
 | Visible locator | Movement and any active gesture tracking | Expiry and fade only |
 

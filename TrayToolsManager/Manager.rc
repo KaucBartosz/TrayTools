@@ -24,6 +24,6 @@ BEGIN
  ROW(4,161,"TrayProjector")
  ROW(5,188,"TrayShortcut")
  CONTROL "",-1,"Static",SS_ETCHEDHORZ,14,215,370,1
- LTEXT "TrayTools  0.5",-1,14,228,175,12
+ LTEXT "TrayTools  0.6",-1,14,228,175,12
  PUSHBUTTON "Close",IDCANCEL,321,223,63,18
 END

@@ -1,24 +1,24 @@
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="TrayAudio.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayAudio.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayMediaControl.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayMediaControl.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayNetwork.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayNetwork.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayPointer.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayPointer.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayProjector.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayProjector.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayShortcut.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayShortcut.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="TrayToolsManager.exe" product-name="TrayTools" product-version="0.5.0">
+    <pe-file path="TrayToolsManager.exe" product-name="TrayTools" product-version="0.6.0">
       <authenticode-sign/>
     </pe-file>
   </zip-file>

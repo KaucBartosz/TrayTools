@@ -41,7 +41,8 @@ void gestures() {
 }
 
 void appearance() {
-    for (int style:{0,1}) {
+    for (int style:{0,1,2}) {
+        assert(style<=settings[Style].maximum);
         settings[Style].value=style;
         HMENU parent=CreatePopupMenu();
         sizeMenu(parent);
@@ -58,15 +59,21 @@ void appearance() {
         }
         DestroyMenu(parent);
     }
-    settings[Style].value=0;
+    assert(pointerShape()==Circle && pointerDiameter(1)==52);
     Overlay o{};
     for (int dpi:{96,192}) {
+        assert(o.paint({pointerShape(),pointerDiameter(1),dpi,colors[0],175,nullptr,0}));
+        int center=o.image.n/2;
+        auto circle=o.image.pixels+center*o.image.n+center;
+        assert(!circle[0] && !circle[23*dpi/96] && !circle[26*dpi/96]);
+        assert(circle[24*dpi/96]==premultiply(colors[0],175));
         assert(o.paint({Ring,96,dpi,colors[0],255,nullptr,0}));
         int r=o.image.n/2;
         auto row=o.image.pixels+r*o.image.n+r;
         assert(!row[0] && !row[40*dpi/96] && row[40*dpi/96+1] && !row[48*dpi/96]);
     }
     o.release();
+    settings[Style].value=0;
     puts("Size menus and ring thickness passed");
 }
 

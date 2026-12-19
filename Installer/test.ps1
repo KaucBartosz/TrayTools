@@ -1,4 +1,4 @@
-param([string]$Package = "dist/TrayTools-0.5.0-x64.msi")
+param([string]$Package = "dist/TrayTools-0.6.0-x64.msi")
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot\.."
 try {

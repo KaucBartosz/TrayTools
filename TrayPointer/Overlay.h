@@ -39,7 +39,7 @@ struct Surface {
     }
 };
 
-enum Shape { Ring, Halo, Laser, LeftClick, RightClick };
+enum Shape { Ring, Halo, Laser, Circle, LeftClick, RightClick };
 struct Art {
     Shape shape;
     int diameter, dpi;
@@ -122,10 +122,10 @@ struct Overlay {
         for (int y=-r;y<=r;++y) for (int x=-r;x<=r;++x) {
             double d=(radius-std::sqrt(double(x*x+y*y)))/scale;
             double width=a.shape==Halo ? a.diameter*0.31 : a.shape==Laser ? a.diameter :
-                         a.shape==Ring ? 8 : 5;
+                         a.shape==Circle ? 3 : a.shape==Ring ? 8 : 5;
             if (a.shape==RightClick && d>5) d-=8;
             double coverage=std::clamp(std::min(d,width-d)*scale,0.,1.);
-            bool edge=d<1.3 || (a.shape!=Laser && d>width-1.3);
+            bool edge=a.shape!=Circle && (d<1.3 || (a.shape!=Laser && d>width-1.3));
             image.pixels[(y+r)*image.n+x+r]=premultiply(edge?0x142232:a.color,int(a.opacity*coverage));
         }
         if (enlarged) {
