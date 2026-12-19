@@ -6,6 +6,7 @@
 #include "../TrayCommon.h"
 #include "../TrayStartup.h"
 
+#include "../TrayBridge.h"
 namespace {
 constexpr wchar_t name[]=L"TrayPointer";
 constexpr wchar_t key[]=L"Software\\TrayTools\\TrayPointer";
@@ -286,6 +287,30 @@ void resetEffects() {
     draw();
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    LRESULT response;
+
+    if(Bridge::handle(h,msg,w,l,9,
+        [&]{Tray::show(Tray::data.hIcon,Tray::data.szTip);},
+        [&]{PostMessageW(h,Tray::callback,1,WM_RBUTTONUP);},
+        [&](const TrayActions::Request& req){
+            return Bridge::respond((HWND)w,Tray::data.hIcon,!get(Highlight)?L"Pointer off":get(Style)?L"Laser enabled":L"Halo enabled",
+                get(Highlight) && (req.command==TrayActions::Laser)==bool(get(Style))?colors[get(Color)]:0xb0b9c9);
+        },[](int){return false;},response)) return response;
+    if(msg==WM_COPYDATA){
+        auto req=TrayActions::parse(l,TrayActions::Halo,TrayActions::Find);
+        if(!req) return 0;
+        using namespace TrayActions;
+        if(!req->probe){
+            if(req->command==TrayActions::Find) findNow();
+            else {
+                int style=req->command==TrayActions::Laser;
+                bool on=!get(Highlight) || get(Style)!=style;
+                if(get(Style)!=style) change(Style,style);
+                change(Highlight,on);
+            }
+        }
+        return tag;
+    }
     switch (msg) {
     case WM_APP:
         load();

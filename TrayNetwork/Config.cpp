@@ -1,4 +1,4 @@
-#include "Config.h"
+#include "Startup.h"
 #include <ws2tcpip.h>
 #include <strsafe.h>
 
@@ -59,34 +59,14 @@ void loadTuning() {
     }
 }
 
-#ifdef TRAY_TEST
-static constexpr auto runKey=L"Software\\TrayTools\\TrayNetworkTest";
-#else
-static constexpr auto runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-#endif
-static constexpr auto entry=L"TrayNetwork";
-
-static bool command(wchar_t (&out)[MAX_PATH+2]) {
+Startup startupState() {
     wchar_t path[MAX_PATH];
     DWORD n=GetModuleFileNameW(nullptr,path,MAX_PATH);
-    return n && n+2<=260 && SUCCEEDED(StringCchPrintfW(out,MAX_PATH+2,L"\"%ls\"",path));
-}
-
-Startup startupState() {
-    wchar_t expected[MAX_PATH+2],actual[MAX_PATH+2];
-    if (!command(expected)) return Startup::Conflict;
-    DWORD size=sizeof(actual);
-    LONG result=RegGetValueW(HKEY_CURRENT_USER,runKey,entry,RRF_RT_REG_SZ,nullptr,actual,&size);
-    if (result==ERROR_FILE_NOT_FOUND || result==ERROR_PATH_NOT_FOUND) return Startup::Off;
-    if (result!=ERROR_SUCCESS || _wcsicmp(actual,expected)) return Startup::Conflict;
-    return Startup::On;
+    return n && n<MAX_PATH ? NetworkStartup::startupState(path) : Startup::Conflict;
 }
 
 bool changeStartup(Startup previous) {
-    wchar_t value[MAX_PATH+2];
-    if (previous==Startup::Conflict || !command(value) || startupState()!=previous) return false;
-    if (previous==Startup::On)
-        return RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,entry)==ERROR_SUCCESS;
-    return RegSetKeyValueW(HKEY_CURRENT_USER,runKey,entry,REG_SZ,value,
-                           DWORD((wcslen(value)+1)*sizeof(wchar_t)))==ERROR_SUCCESS;
+    wchar_t path[MAX_PATH];
+    DWORD n=GetModuleFileNameW(nullptr,path,MAX_PATH);
+    return n && n<MAX_PATH && NetworkStartup::changeStartup(previous,path);
 }

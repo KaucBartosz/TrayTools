@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include <strsafe.h>
 
+#include "TrayBridge.h"
 namespace Tray {
 HWND hwnd;
 NOTIFYICONDATAW data{};
@@ -37,6 +38,12 @@ void show(HICON icon,LPCWSTR tip) {
     data.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
     data.hIcon=icon;
     if (tip!=data.szTip) StringCchCopyW(data.szTip,128,tip);
+    Bridge::changed();
+    if(Bridge::hidden){
+        KillTimer(hwnd,100);
+        if(added) Shell_NotifyIconW(NIM_DELETE,&data);
+        added=false;return;
+    }
     added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&data);
     if (!added) SetTimer(hwnd,100,3000,nullptr);
 }

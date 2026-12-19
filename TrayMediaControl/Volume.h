@@ -170,9 +170,9 @@ void hover() {
         if (hook) SetTimer(Tray::hwnd,hoverTimer,250,nullptr);
     }
 }
-void change(int delta) {
+void change(int delta,bool fromDrawer=false) {
     int steps=wheel.steps(delta,GetTickCount64());
-    if (!enabled || !steps) return;
+    if ((!enabled && !fromDrawer) || !steps) return;
     int level=volume(steps);
     wchar_t tip[128];
     if (level<0) StringCchCopyW(tip,128,L"TrayMediaControl · No matching audio session");

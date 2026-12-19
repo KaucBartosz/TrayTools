@@ -51,7 +51,9 @@ void remove(Indicator& item) {
 
 void removeExtras() { for (auto& item:items) remove(item); }
 
+#include "../TrayBridge.h"
 void updateExtras(bool reset) {
+    if(Bridge::hidden){removeExtras();return;}
     for (int i=0;i<3;i++) {
         auto& item=items[i];
         if (!(extras&(1u<<i))) { if (item.data.hIcon) remove(item); continue; }

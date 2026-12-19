@@ -1,0 +1,7 @@
+/.build/
+/.wix/
+/dist/*.wixpdb
+*.exe.running
+/dist/*.msi
+/dist/*.sha256
+*.exe.v10-backup

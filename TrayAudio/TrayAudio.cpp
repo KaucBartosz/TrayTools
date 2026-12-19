@@ -8,6 +8,7 @@
 #include "Icons.h"
 #include <propsys.h>
 
+#include "../TrayBridge.h"
 namespace {
 constexpr UINT tray = WM_APP+1, changed = WM_APP+2;
 const UINT taskbar = RegisterWindowMessageW(L"TaskbarCreated");
@@ -130,12 +131,19 @@ bool show(Output& o,bool active) {
     return o.installed;
 }
 
+wchar_t activeId[512]{};
 void refresh(HWND w) {
     IMMDevice* device=nullptr;
     LPWSTR current=nullptr;
     if (devices && SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,&device))) {
         device->GetId(&current);
         device->Release();
+    }
+    lstrcpynW(activeId,current?current:L"",512);
+    Bridge::changed();
+    if(Bridge::hidden){
+        for(auto p=outputs;p;p=p->next) hide(*p);
+        hide(fallback);CoTaskMemFree(current);return;
     }
     bool any=false,retry=false;
     for (auto p=outputs;p;p=p->next) {
@@ -289,6 +297,42 @@ void connectAudio(HWND w) {
 }
 
 LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    LRESULT response;
+    if(msg==WM_APP+73){
+        auto selected=find(UINT(wp));
+        if(!menuOpen) menu(w,selected?*selected:fallback);
+        return 0;
+    }
+    if(msg==WM_COPYDATA && wp && (HWND)wp==Bridge::host()){
+        auto data=(const COPYDATASTRUCT*)lp;
+        if(data && data->dwData==Bridge::version+2 && data->cbData==sizeof(TrayActions::Request) && data->lpData){
+            auto& req=*(const TrayActions::Request*)data->lpData;
+            if(req.command!=TrayActions::Output || req.endpoint[511]) return 0;
+            for(auto p=outputs;p;p=p->next) if(!_wcsicmp(req.endpoint,p->id))
+                return PostMessageW(w,WM_APP+73,p->icon.uID,0)?Bridge::version:0;
+        }
+    }
+    if(Bridge::handle(w,msg,wp,lp,1,
+        [&]{refresh(w);},
+        [&]{PostMessageW(w,WM_APP+73,0,0);},
+        [&](const TrayActions::Request& req){
+            for(auto p=outputs;p;p=p->next) if(!_wcsicmp(p->id,req.endpoint)){
+            bool active=!_wcsicmp(activeId,p->id);
+            wchar_t tip[128];StringCchPrintfW(tip,128,L"%ls • %.100ls",active?L"Active":L"Available",p->label);
+            return Bridge::respond((HWND)wp,Artwork::get(p->style,active),tip);
+        }
+        return false;
+        },[](int){return false;},response)) return response;
+    if(msg==WM_COPYDATA){
+        auto req=TrayActions::parse(lp,TrayActions::Output,TrayActions::Output);
+        if(!req) return 0;
+        using namespace TrayActions;
+        for(auto p=outputs;p;p=p->next) if(p->connected && !_wcsicmp(p->id,req->endpoint)){
+            if(req->probe) return tag;
+            return selectOutput(p->id)?tag:0;
+        }
+        return 0;
+    }
     if (msg==taskbar && listener) {
         for (auto p=outputs;p;p=p->next) p->installed=false;
         fallback.installed=false;
@@ -381,4 +425,3 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int) {
     CloseHandle(mutex);
     return 0;
 }
-

@@ -130,7 +130,31 @@ void toggle() {
     keys[1].ki.dwFlags=KEYEVENTF_KEYUP;
     SendInput(2,keys,sizeof(INPUT));
 }
+#include "../TrayBridge.h"
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    LRESULT response;
+
+    if(Bridge::handle(h,msg,w,l,2,
+        [&]{Volume::stop();Tray::show(Tray::data.hIcon,Tray::data.szTip);},
+        [&]{PostMessageW(h,Tray::callback,1,WM_RBUTTONUP);},
+        [&](const TrayActions::Request&){
+            return Bridge::respond((HWND)w,Tray::data.hIcon,Tray::data.szTip);
+        },[](int delta){Volume::change(delta,true);return true;},response)) return response;
+    if(msg==WM_COPYDATA){
+        auto req=TrayActions::parse(l,TrayActions::Play,TrayActions::Next);
+        if(!req) return 0;
+        using namespace TrayActions;
+        if(!req->probe){
+            if(req->command==Play) toggle();
+            else {
+                INPUT keys[2]{};
+                for(auto& k:keys){ k.type=INPUT_KEYBOARD;k.ki.wVk=req->command==Next?VK_MEDIA_NEXT_TRACK:VK_MEDIA_PREV_TRACK; }
+                keys[1].ki.dwFlags=KEYEVENTF_KEYUP;
+                if(SendInput(2,keys,sizeof(INPUT))!=2) return 0;
+            }
+        }
+        return tag;
+    }
     switch (msg) {
     case WM_APP:
         playIcon=Tray::draw([](int x,int y){return x>=3 && x<=14 && abs(2*y-15)<=17-x?0x39cc99:0;});

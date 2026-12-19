@@ -16,6 +16,7 @@ struct Target {
 struct Screens {
     Target list[64]{};
     unsigned count=0;
+    unsigned active=0,cloned=0;
     bool internal=false,mirrored=false;
     bool needsRepair() const { return internal && count && !mirrored; }
     bool has(Target t) const {
@@ -55,6 +56,16 @@ bool snapshot(Screens& out) {
     if (code==ERROR_SUCCESS) for (UINT32 i=0;i<n;++i) {
         auto& dst=paths[i].targetInfo;
         Target t{dst.adapterId,dst.id};
+        if(paths[i].flags & DISPLAYCONFIG_PATH_ACTIVE){
+            out.active++;
+            for(UINT32 j=0;j<i;j++){
+                auto& a=paths[i].sourceInfo;auto& b=paths[j].sourceInfo;
+                if((paths[j].flags & DISPLAYCONFIG_PATH_ACTIVE) && a.id==b.id &&
+                   a.adapterId.HighPart==b.adapterId.HighPart && a.adapterId.LowPart==b.adapterId.LowPart){
+                    out.cloned++;break;
+                }
+            }
+        }
         if (dst.targetAvailable && !external(dst.outputTechnology)) out.internal=true;
         if ((paths[i].flags & DISPLAYCONFIG_PATH_ACTIVE) && external(dst.outputTechnology)) {
             const auto& src=paths[i].sourceInfo;
@@ -187,7 +198,33 @@ void menu() {
     } else if (id==4 || id==5) apply(id==5);
     update();
 }
+#include "../TrayBridge.h"
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    LRESULT response;
+    if(msg==WM_DISPLAYCHANGE) Bridge::changed();
+    if(Bridge::handle(h,msg,w,l,5,
+        [&]{Tray::show(Tray::data.hIcon,Tray::data.szTip);},
+        [&]{PostMessageW(h,Tray::callback,1,WM_RBUTTONUP);},
+        [&](const TrayActions::Request& req){
+            Screens screens{};
+        if(!snapshot(screens) || screens.active<2 || (screens.cloned && screens.cloned+1!=screens.active))
+            return Bridge::respond((HWND)w,projector,L"Display mode undetermined");
+        bool clone=screens.cloned!=0;
+        auto mark=Tray::draw([&](int x,int y)->DWORD{
+            if(y<3 || y>12 || x<1 || x>14 || (x>=7 && x<=8)) return 0;
+            return clone || x<7?0x57e3ae:0x5599ff;
+        });
+        bool ok=Bridge::respond((HWND)w,mark,clone?L"Duplicate":L"Extended",
+            (req.command==TrayActions::Duplicate)==clone?0x57e3ae:0xb0b9c9);
+        DestroyIcon(mark);return ok;
+        },[](int){return false;},response)) return response;
+    if(msg==WM_COPYDATA){
+        auto req=TrayActions::parse(l,TrayActions::Duplicate,TrayActions::Extend);
+        if(!req) return 0;
+        using namespace TrayActions;
+        if(!req->probe) apply(req->command==Extend);
+        return tag;
+    }
     switch (msg) {
     case WM_APP:
         projector=Tray::draw([](int x,int y) {

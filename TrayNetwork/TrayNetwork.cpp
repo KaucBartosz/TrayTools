@@ -2,6 +2,7 @@
 #include <shellapi.h>
 #include <strsafe.h>
 
+#include "../TrayBridge.h"
 constexpr UINT tray=WM_APP+1;
 const UINT created=RegisterWindowMessageW(L"TaskbarCreated");
 NOTIFYICONDATAW icon{};
@@ -42,7 +43,7 @@ void speed(double value,wchar_t (&out)[24]) {
 }
 
 void display() {
-    updateExtras();
+    if(!Bridge::hidden) updateExtras();
     wchar_t tip[128]{},down[24],up[24],ping[18]=L"—",jitter[18]=L"—";
     auto& q=current.q;
     speed(current.down,down);
@@ -65,10 +66,15 @@ void display() {
         }
         StringCchCatW(tip,128,current.ip);
     }
-    if (installed && icon.hIcon==bars[current.state] && !wcscmp(tip,icon.szTip)) return;
+    if (!Bridge::hidden && installed && icon.hIcon==bars[current.state] && !wcscmp(tip,icon.szTip)) return;
     icon.hIcon=bars[current.state];
     icon.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
     StringCchCopyW(icon.szTip,128,tip);
+    Bridge::changed();
+    if(Bridge::hidden){
+        if(installed) Shell_NotifyIconW(NIM_DELETE,&icon);
+        installed=false;removeExtras();return;
+    }
     installed=Shell_NotifyIconW(installed?NIM_MODIFY:NIM_ADD,&icon);
     if (!installed) SetTimer(window,1,2000,nullptr);
 }
@@ -83,7 +89,7 @@ void acceptSample(Sample s) {
     ULONGLONG now=GetTickCount64();
     auto seconds=(now-outage)/1000;
     outage=down?now:0;
-    if (!notify) return;
+    if (!notify || Bridge::hidden) return;
     icon.uFlags=NIF_INFO;
     icon.dwInfoFlags=down?NIIF_WARNING:NIIF_INFO;
     StringCchCopyW(icon.szInfoTitle,64,L"TrayNetwork");
@@ -211,6 +217,24 @@ void menu() {
 }
 
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    LRESULT response;
+
+    if(Bridge::handle(h,msg,w,l,7,
+        [&]{display();},
+        [&]{PostMessageW(h,tray,1,WM_RBUTTONUP);},
+        [&](const TrayActions::Request&){
+            return Bridge::respond((HWND)w,icon.hIcon,icon.szTip);
+        },[](int){return false;},response)) return response;
+    if(msg==WM_COPYDATA){
+        auto req=TrayActions::parse(l,TrayActions::Network,TrayActions::CopyIP);
+        if(!req) return 0;
+        using namespace TrayActions;
+        if(!req->probe){
+            if(req->command==TrayActions::Network) showPanel();
+            else {if(!current.ip[0]) return 0;copyIP();}
+        }
+        return tag;
+    }
     if (msg==created && created) { installed=false; updateExtras(true); display(); return 0; }
     switch(msg) {
         case WM_PAINT: paintPanel(); return 0;
