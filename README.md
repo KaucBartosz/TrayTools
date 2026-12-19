@@ -1,4 +1,4 @@
-# TrayTools
+# TrayTools 🧰
 
 Four small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, or check network quality without opening a full application window.
 
