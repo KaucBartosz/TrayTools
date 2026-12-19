@@ -1,54 +1,54 @@
 # TrayNetwork 0.3
 
-Natywny monitor sieci dla Windows 10/11 x64. Do uruchomienia wystarczy TrayNetwork.exe.
-Język interfejsu jest polski dla polskiego języka wyświetlania Windows, w pozostałych przypadkach angielski.
+[TrayTools](../README.md) · Windows 10/11 x64
 
-## Obsługa
+Run `TrayNetwork.exe` to monitor the interface Windows uses to reach the primary ping target. Counters include local network traffic. If there is no IPv4 route, the tool tries IPv6.
 
-- Najedź na ikonę, aby sprawdzić transfer, adres lokalny i wyniki ICMP.
-- Lewy przycisk otwiera panel. Kliknij poza nim lub naciśnij Esc, aby go zamknąć.
-- Wykres pokazuje ostatnie 60 s na wspólnej skali. Liczba pod wykresem po prawej określa górną granicę. Turkus oznacza pobieranie, fiolet wysyłanie.
-- W menu prawego przycisku ustaw motyw panelu i dodatkowe ikony. Ikony pokazują zaokrąglone wartości z mnożnikami k, M, G lub ping w ms. Najedź na ikonę, aby zobaczyć pełny odczyt.
-- Środkowy przycisk kopiuje lokalny adres IP.
-- Prawy przycisk otwiera menu profili, jednostek, powiadomień, pauzy i wyjścia.
-- Pozycja Mb/s przełącza bajty na bity. Jednostki skalują się co 1000.
+## Using the tray icon
 
-## Ustawienia w menu
+| Action | Result |
+| --- | --- |
+| Hover | Show transfer rates, local IP, and ICMP results |
+| Left-click | Open the statistics panel. Press Esc or click outside to close it. |
+| Middle-click | Copy the local IP address |
+| Right-click | Choose a profile, sampling intervals, icons, units, theme, or notifications |
 
-- „Uruchamiaj z Windows” rejestruje bieżący EXE po zalogowaniu użytkownika (HKCU, Run). Domyślnie wyłączone. Wyłącz przed przeniesieniem programu. Inny wpis o tej samej nazwie nie jest nadpisywany. Windows może niezależnie zablokować start w ustawieniach aplikacji.
-- „Częstotliwość pomiarów” ustawia odstępy w Eco. Gdy ping wypada wcześniej, program przy tym samym wybudzeniu odświeża także transfer. Dłuższy czas oczekiwania na odpowiedź może opóźnić odczyt.
-- Wyłączenie monitorowania pingu pozostawia odczyty transferu w Eco i wyłącza alarmy internetowe. Ultra Eco zawsze pomija ping.
-- „Resetuj statystyki” czyści wykres i okno jakości, rozpoczynając pomiary od nowa. Zmiana profilu, włączenie lub wyłączenie pingu i zmiana jego interwału też rozpoczynają nową serię.
+The graph covers 60 seconds. Teal shows downloads and purple shows uploads. Both use the same scale, with the upper limit shown below the graph on the right. **Mb/s** switches from bytes to bits. Units scale by factors of 1,000.
 
-## Pomiary domyślne
+**Additional icons** lets you display download, upload, and ping independently. Hover over a rounded value for the full reading. **Reset statistics** clears the graph and quality samples. Changing profiles, toggling ping, or changing the ping interval also starts a new series.
 
-Eco odczytuje co 5 s liczniki interfejsu wybranego przez trasę do 1.1.1.1.
-Ruch obejmuje sieć lokalną. Przy braku trasy IPv4 program próbuje IPv6.
-Co 15 s wysyła ping do 1.1.1.1 (IPv6 2606:4700:4700::1111).
-Po braku odpowiedzi w ciągu 1500 ms sprawdza 8.8.8.8 (IPv6 2001:4860:4860::8888)
-i przyspiesza kolejne próby. Drugi cel służy wyłącznie do diagnostyki.
-Przy otwartym panelu oba profile odczytują transfer co sekundę. Częstotliwość pingu pozostaje bez zmian.
-Ultra Eco nie wysyła pingów. Po zamknięciu panelu wykonuje ostatni odczyt i wstrzymuje cykliczne pomiary.
-Pierwsza wartość po ponownym otwarciu jest średnią od poprzedniego odczytu.
+## Monitoring profiles
 
-- Szary oznacza pauzę, brak danych lub wyłączony ping.
-- Zielony oznacza ping poniżej 80 ms bez strat.
-- Żółty oznacza 80–149 ms bez strat.
-- Pomarańczowy oznacza co najmniej 150 ms lub minimum 5% nieudanych prób w ostatnich maksymalnie 20 pomiarach głównego celu.
-- Czerwony oznacza trzy kolejne odczyty bez aktywnej trasy albo trzy nieudane serie obu pingów przy jednoczesnym braku internetu według Windows.
+| Profile | Background transfer sampling | Active probes |
+| --- | --- | --- |
+| Eco (default) | Every 5 seconds | Every 15 seconds unless **Monitor ping** is off |
+| Ultra Eco | No periodic sampling | None |
 
-Jitter to bezwzględna różnica dwóch kolejnych udanych pomiarów.
-Czas przerwy liczony jest od potwierdzenia awarii do pierwszej odpowiedzi ICMP.
-Blokada ICMP może utrudnić rozpoznanie przywrócenia internetu.
+With the panel open, both profiles request a transfer reading every second. Opening the panel does not increase ping frequency. Ultra Eco takes a final reading when the panel closes. Its first rate after reopening is an average since the previous reading.
 
-## Konfiguracja
+In Eco, a ping due before the next transfer sample also triggers a counter reading. A slow reply can delay the next sample. The backup target is checked only after a primary failure. Disabling ping also disables internet outage alerts.
 
-Domyślna ścieżka to %LOCALAPPDATA%\TrayNetwork\TrayNetwork.ini.
-Aby użyć trybu portable, utwórz TrayNetwork.ini obok EXE przed startem.
-Poniżej ustawienia domyślne. Ustaw UltraEco=1 przed pierwszym startem, aby wyłączyć aktywne testy.
+## Reading the status icon
 
-~~~ini
+| Color | Default meaning |
+| --- | --- |
+| Gray | Paused, no data, or ping disabled |
+| Green | Under 80 ms with no loss |
+| Yellow | 80–149 ms with no loss |
+| Orange | At least 150 ms, a missed reply, or at least 5% loss |
+| Red | Three consecutive checks without a route, or three failed rounds against both targets while Windows also reports no internet |
+
+Loss uses up to 20 recent primary probes. Jitter is the absolute difference between two consecutive successful round trips. Outage duration runs from confirmation to the first successful ICMP reply. Networks that block ICMP can delay recovery detection.
+
+## Configuration
+
+Settings default to `%LOCALAPPDATA%\TrayNetwork\TrayNetwork.ini`. For portable use, create `TrayNetwork.ini` beside the executable before launch. Set `UltraEco=1` before the first run to avoid active probes. **Start with Windows** uses the current user's Run key even in portable mode.
+
+The following defaults apply when the file is absent. Restart the tool after editing the file.
+
+```ini
 [General]
+Language=en
 UltraEco=0
 Megabits=0
 Notifications=1
@@ -70,19 +70,15 @@ WarningPing=80
 CriticalPing=150
 PacketLoss=5
 FailedAttempts=3
-~~~
+```
 
-Zmiany ręczne wczytywane są przy starcie. Czasy podaj w ms. PingInterval obsługuje 1000–600000, TransferInterval 1000–60000, Timeout 100–5000. Cele przyjmują adresy IP odpowiedniej rodziny. Progi opóźnienia muszą rosnąć i mieścić się w zakresie 1–5000 ms, PacketLoss 1–100%, FailedAttempts 2–10. Nieprawidłowe wartości zastępują ustawienia domyślne.
-Autostart jest odczytywany bezpośrednio z rejestru, niezależnie od trybu portable.
+- **Language** defaults to English. Set `Language=pl` for Polish.
+- **Icons** adds together download (1), upload (2), and ping (4). The status icon always stays visible.
+- **Theme** accepts system (0), light (1), or dark (2).
+- **Intervals** are in milliseconds. Ping accepts 1,000–600,000, transfer 1,000–60,000, and timeout 100–5,000.
+- **Targets** must be IP addresses of the corresponding family. The defaults use Cloudflare as primary and Google as backup.
+- **Thresholds** require a warning value below the critical value, both within 1–5,000 ms. Packet loss accepts 1–100 percent and failed attempts accepts 2–10. Invalid settings fall back to defaults.
 
-Icons to suma wartości 1 (pobieranie), 2 (wysyłanie), 4 (ping). Ikona stanu jest zawsze aktywna.
-Theme przyjmuje 0 (systemowy), 1 (jasny), 2 (ciemny).
+## Build and test
 
-## Kompilacja i testy
-
-MinGW-w64 x64 z g++ i windres w PATH. Zakończ działającą kopię przed kompilacją.
-Uruchom build.cmd, aby zbudować program. test.cmd sprawdza konfigurację, autostart w osobnym kluczu testowym HKCU, okno próbek, progi i przełączanie pomiarów Ultra Eco.
-test.cmd live dodatkowo wykonuje odczyty na aktualnym łączu i wysyła ping.
-Wynik -1 oznacza niedostępny pomiar. Test sieci wypisuje odczyty do oceny ręcznej.
-
-Historia, ręczny wybór kart, diagnostyka DNS i bramy oraz kolejne profile są planowane.
+Follow the [build instructions](../README.md#building-from-source). Run `test.cmd` in this directory for local checks or `test.cmd live` for a network test. A live reading of `-1` means the measurement is unavailable.

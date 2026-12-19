@@ -1,22 +1,18 @@
 #define _UNICODE
 #include <windows.h>
 #include <shellapi.h>
+#include <initguid.h>
 #include <mmdeviceapi.h>
 #include <strsafe.h>
 #include "../TrayStartup.h"
+#include "Icons.h"
+#include <propsys.h>
 
 namespace {
 constexpr UINT tray = WM_APP+1, changed = WM_APP+2;
 const UINT taskbar = RegisterWindowMessageW(L"TaskbarCreated");
-constexpr LPCWSTR ids[] = {
-    L"{0.0.0.00000000}.{e2dd93e3-3c9a-48d7-b531-79cb8b79cca9}",
-    L"{0.0.0.00000000}.{4a9fbd93-c897-43b0-8fcb-2da185d6042d}"
-};
-constexpr LPCWSTR labels[] = {L"4 - EV2333W (3 — AMD High Definition Audio Device)",
-                              L"Słuchawki (2 — High Definition Audio Device)"};
 IMMDeviceEnumerator* devices = nullptr;
-NOTIFYICONDATAW icons[2]{};
-HICON images[2][2]{};
+constexpr UINT rescan=WM_APP+3;
 
 } // namespace
 
@@ -38,10 +34,10 @@ struct Policy : IUnknown {
 };
 
 namespace {
-bool selectOutput(int i) {
+bool selectOutput(LPCWSTR id) {
     if (!devices) return false;
     IMMDevice* device = nullptr;
-    if (FAILED(devices->GetDevice(ids[i], &device))) return false;
+    if (FAILED(devices->GetDevice(id, &device))) return false;
     DWORD state = 0;
     device->GetState(&state);
     device->Release();
@@ -52,8 +48,8 @@ bool selectOutput(int i) {
     IIDFromString(L"{F8679F50-850A-41CF-9C72-430F290290C8}", &iid);
     Policy* policy = nullptr;
     if (FAILED(CoCreateInstance(cls,nullptr,CLSCTX_INPROC_SERVER,iid,(void**)&policy))) return false;
-    bool ok = SUCCEEDED(policy->SetDefaultEndpoint(ids[i], eConsole)) &&
-              SUCCEEDED(policy->SetDefaultEndpoint(ids[i], eMultimedia));
+    bool ok = SUCCEEDED(policy->SetDefaultEndpoint(id, eConsole)) &&
+              SUCCEEDED(policy->SetDefaultEndpoint(id, eMultimedia));
     policy->Release();
     return ok;
 }
@@ -79,79 +75,205 @@ public:
         if (f == eRender && r == eMultimedia) PostMessageW(window,changed,0,0);
         return S_OK;
     }
-    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR,DWORD) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,const PROPERTYKEY) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { PostMessageW(window,rescan,0,0); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { PostMessageW(window,rescan,0,0); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR,DWORD) override { PostMessageW(window,rescan,0,0); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,const PROPERTYKEY) override { PostMessageW(window,rescan,0,0); return S_OK; }
 };
-Listener* listener = nullptr;
+Listener* listener=nullptr;
+#ifdef TRAY_AUDIO_TEST
+wchar_t settings[128];
+#else
+constexpr auto settings=L"Software\\TrayTools\\TrayAudio\\Outputs";
+#endif
+constexpr UINT firstStyle=10,firstOutput=100;
+constexpr DWORD visibleFlag=0x100;
+constexpr PROPERTYKEY friendlyName={{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
 
-// Monitor (#10), centred on the screen at (16, 13.5) on the 32 px grid.
-bool monitorPixel(double x, double y) {
-    const double ax = x < 0 ? -x : x;
-    const double ay = y < 0 ? -y : y;
-    auto rounded = [](double u, double v, double w, double h, double r) {
-        double dx = u > w-r ? u-w+r : 0;
-        double dy = v > h-r ? v-h+r : 0;
-        return dx*dx + dy*dy <= r*r;
-    };
-    const bool frame = rounded(ax,ay,15,10.5,3) && !rounded(ax,ay,12,7.5,1);
-    const bool stand = (ax<=3 && y>=9.5 && y<=13.5) ||
-                       rounded(ax,y<15 ? 15-y : y-15,8,1.5,1);
-    const bool speaker = x>=-7 && x<=1 && (ay<=2.5 || ay<=4.9+0.6*x);
-    const double radius2 = x*x + y*y;
-    const double dx = x-4.854, dy = ay-3.527;
-    const bool wave = (ay<=0.72654*x && radius2>=23.04 && radius2<=51.84) ||
-                      dx*dx+dy*dy<=1.44;
-    return frame || stand || speaker || wave;
+struct Output {
+    Output* next;
+    LPWSTR id;
+    wchar_t label[256];
+    NOTIFYICONDATAW icon;
+    unsigned style;
+    bool connected,visible,installed;
+};
+Output* outputs=nullptr;
+Output fallback{};
+
+bool menuOpen=false;
+
+Output* find(UINT number) {
+    for (auto p=outputs;p;p=p->next) if (p->icon.uID==number) return p;
+    return number==0?&fallback:nullptr;
+}
+void setup(Output& o,HWND w,UINT uid) {
+    o.icon.cbSize=sizeof(o.icon);
+    o.icon.hWnd=w;
+    o.icon.uID=uid;
+    o.icon.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
+    o.icon.uCallbackMessage=tray;
+}
+void hide(Output& o) {
+    if (o.installed) Shell_NotifyIconW(NIM_DELETE,&o.icon);
+    o.installed=false;
+}
+bool show(Output& o,bool active) {
+    auto h=Artwork::get(o.style,active);
+    wchar_t tip[128];
+    StringCchPrintfW(tip,128,L"%ls%.115ls",active?L"Active • ":L"",o.label);
+    if (o.installed && o.icon.hIcon==h && !wcscmp(tip,o.icon.szTip)) return true;
+    o.icon.hIcon=h;
+    StringCchCopyW(o.icon.szTip,128,tip);
+    o.installed=Shell_NotifyIconW(o.installed?NIM_MODIFY:NIM_ADD,&o.icon) ||
+                Shell_NotifyIconW(o.installed?NIM_ADD:NIM_MODIFY,&o.icon);
+    return o.installed;
 }
 
-HICON draw(bool phones, bool active) {
-    // Sample the silhouette at 4x resolution and store premultiplied BGRA.
-    constexpr int n = 32;
-    DWORD pixels[n*n]{};
-    BYTE mask[n*n/8]{};
-    for (int y=0;y<n;y++) for (int x=0;x<n;x++) {
-        int count = 0;
-        for (int a=0;a<4;a++) for (int b=0;b<4;b++) {
-            double u=x+(a+.5)/4-16, v=y+(b+.5)/4-16;
-            double d=u*u+v*v;
-            if (phones) {
-                count += (v<0 && d>=100 && d<=196) ||
-                         (v>=-1 && v<12 && u*u>=36 && u*u<=196);
-            } else {
-                count += monitorPixel(u,v+2.5);
-            }
-        }
-        DWORD alpha=count*255/16;
-        pixels[y*n+x]=(alpha<<24) | ((active?48:182)*count/16<<16) |
-                      ((active?232:191)*count/16<<8) | ((active?174:205)*count/16);
-    }
-    ICONINFO info{TRUE,0,0,CreateBitmap(n,n,1,1,mask),CreateBitmap(n,n,1,32,pixels)};
-    HICON result=CreateIconIndirect(&info);
-    DeleteObject(info.hbmMask);
-    DeleteObject(info.hbmColor);
-    return result;
-}
-
-void refresh(HWND w, bool add=false) {
-    IMMDevice* device = nullptr;
-    LPWSTR id = nullptr;
+void refresh(HWND w) {
+    IMMDevice* device=nullptr;
+    LPWSTR current=nullptr;
     if (devices && SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,&device))) {
-        device->GetId(&id);
+        device->GetId(&current);
         device->Release();
     }
-    bool retry = false;
-    for (int i=0;i<2;i++) {
-        auto& icon=icons[i];
-        bool on=id && !_wcsicmp(id,ids[i]);
-        icon.hIcon=images[i][on];
-        StringCchPrintfW(icon.szTip,ARRAYSIZE(icon.szTip),L"%ls%ls",on?L"Aktywne • ":L"",labels[i]);
-        if (!Shell_NotifyIconW(add?NIM_ADD:NIM_MODIFY,&icon) &&
-            !Shell_NotifyIconW(add?NIM_MODIFY:NIM_ADD,&icon)) retry=true;
+    bool any=false,retry=false;
+    for (auto p=outputs;p;p=p->next) {
+        if (!p->connected || !p->visible) hide(*p);
+        else if (show(*p,current && !_wcsicmp(current,p->id))) any=true;
+        else retry=true;
     }
-    CoTaskMemFree(id);
+    if (any) hide(fallback);
+    else if (!show(fallback,false)) retry=true;
+    CoTaskMemFree(current);
     if (retry) SetTimer(w,1,3000,nullptr);
+}
+
+void description(IMMDevice* device,Output& o,bool fresh) {
+    IPropertyStore* properties=nullptr;
+    if (FAILED(device->OpenPropertyStore(STGM_READ,&properties))) return;
+    PROPVARIANT value{};
+    if (SUCCEEDED(properties->GetValue(friendlyName,&value)) && value.vt==VT_LPWSTR && value.pwszVal)
+        StringCchCopyW(o.label,ARRAYSIZE(o.label),value.pwszVal);
+    PropVariantClear(&value);
+    if (fresh && SUCCEEDED(properties->GetValue(PKEY_AudioEndpoint_FormFactor,&value)) && value.vt==VT_UI4) {
+        if (value.ulVal==Headphones || value.ulVal==Headset) o.style=0;
+        if (value.ulVal==DigitalAudioDisplayDevice) o.style=10;
+    }
+    PropVariantClear(&value);
+    properties->Release();
+}
+
+// Keep tray identifiers stable when Windows changes the device enumeration order.
+UINT trayId(LPCWSTR id) {
+    UINT hash=2166136261u;
+    while (*id) hash=(hash^*id++)*16777619u;
+    UINT number=1+hash%60000;
+    while (find(number)) number=1+number%60000;
+    return number;
+}
+
+void scan(HWND w) {
+    IMMDeviceCollection* list=nullptr;
+    UINT count=0;
+    if (!devices || FAILED(devices->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,&list)) ||
+        FAILED(list->GetCount(&count))) {
+        if (list) list->Release();
+        SetTimer(w,1,3000,nullptr);
+        return;
+    }
+    for (auto p=outputs;p;p=p->next) p->connected=false;
+    for (UINT i=0;i<count;i++) {
+        IMMDevice* device=nullptr;
+        if (FAILED(list->Item(i,&device))) continue;
+        LPWSTR id=nullptr;
+        if (FAILED(device->GetId(&id))) { device->Release(); continue; }
+        auto p=outputs;
+        while (p && _wcsicmp(p->id,id)) p=p->next;
+        bool fresh=!p;
+        if (fresh) {
+            p=(Output*)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,sizeof(Output));
+            if (!p) { CoTaskMemFree(id); device->Release(); continue; }
+            p->id=id;
+            p->next=outputs;
+            outputs=p;
+            p->style=1;
+            p->visible=true;
+            setup(*p,w,trayId(id));
+            StringCchCopyW(p->label,ARRAYSIZE(p->label),id);
+        } else CoTaskMemFree(id);
+        p->connected=true;
+        description(device,*p,fresh);
+        device->Release();
+        if (fresh) {
+            DWORD saved=0,size=sizeof(saved);
+            if (RegGetValueW(HKEY_CURRENT_USER,settings,p->id,RRF_RT_REG_DWORD,nullptr,&saved,&size)==ERROR_SUCCESS &&
+                (saved&~visibleFlag)<Artwork::count) {
+                p->style=saved&~visibleFlag;
+                p->visible=(saved&visibleFlag)!=0;
+            }
+        }
+    }
+    list->Release();
+    // Disconnected endpoints are reloaded from the per-user settings on return.
+    for (auto link=&outputs;*link;) {
+        auto p=*link;
+        if (p->connected) { link=&p->next; continue; }
+        hide(*p);
+        *link=p->next;
+        CoTaskMemFree(p->id);
+        HeapFree(GetProcessHeap(),0,p);
+    }
+}
+void save(HWND w,Output& o,unsigned style,bool visible) {
+    DWORD value=style|(visible?visibleFlag:0);
+    if (RegSetKeyValueW(HKEY_CURRENT_USER,settings,o.id,REG_DWORD,&value,sizeof(value))!=ERROR_SUCCESS) {
+        MessageBoxW(w,L"Could not save this device setting.",L"TrayAudio",MB_ICONWARNING);
+        return;
+    }
+    o.style=style;
+    o.visible=visible;
+}
+void menu(HWND w,Output& selected) {
+    if (menuOpen) return;
+    menuOpen=true;
+    POINT pt;
+    GetCursorPos(&pt);
+    HMENU m=CreatePopupMenu(),sub=CreatePopupMenu();
+    Artwork::Picker picker;
+    if (selected.id) {
+        AppendMenuW(m,MF_GRAYED,0,selected.label);
+        AppendMenuW(m,MF_POPUP,(UINT_PTR)picker.create(selected.style,firstStyle),L"Device icon");
+    }
+    for (auto p=outputs;p;p=p->next) {
+        wchar_t label[512]{};
+        int n=0;
+        for (auto c:p->label) {
+            if (!c) break;
+            if (c==L'&') label[n++]=c;
+            label[n++]=c;
+        }
+        AppendMenuW(sub,p->visible?MF_CHECKED:0,firstOutput+p->icon.uID,label);
+    }
+    if (!outputs) AppendMenuW(sub,MF_GRAYED,0,L"No playback devices connected");
+    AppendMenuW(m,MF_POPUP,(UINT_PTR)sub,L"Show devices in tray");
+    AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+    TrayStartup startup(L"TrayAudio");
+    startup.append(m,2);
+    AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(m,0,1,L"Exit");
+    SetForegroundWindow(w);
+    UINT choice=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,w,nullptr);
+    DestroyMenu(m);
+    if (choice==2) startup.toggle(w);
+    if (choice>=firstOutput) {
+        auto p=find(choice-firstOutput);
+        if (p && p->id) save(w,*p,p->style,!p->visible);
+    } else if (selected.id && choice>=firstStyle && choice<firstStyle+Artwork::count)
+        save(w,selected,choice-firstStyle,selected.visible);
+    menuOpen=false;
+    refresh(w);
+    PostMessageW(w,choice==1?WM_CLOSE:WM_NULL,0,0);
 }
 
 void connectAudio(HWND w) {
@@ -167,69 +289,70 @@ void connectAudio(HWND w) {
 }
 
 LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg==taskbar && listener) { refresh(w,true); return 0; }
+    if (msg==taskbar && listener) {
+        for (auto p=outputs;p;p=p->next) p->installed=false;
+        fallback.installed=false;
+        refresh(w);
+        return 0;
+    }
     switch (msg) {
     case WM_CREATE: {
         // One hidden window per process. Keep the callback alive through COM shutdown.
         static Listener client(w);
         listener=&client;
-        for (int i=0;i<2;i++) {
-            auto& icon=icons[i];
-            icon.cbSize=sizeof(icon);
-            icon.hWnd=w;
-            icon.uID=i+1;
-            icon.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
-            icon.uCallbackMessage=tray;
-            images[i][0]=draw(i,false);
-            images[i][1]=draw(i,true);
-        }
+        setup(fallback,w,0);
+        fallback.style=1;
+        StringCchCopyW(fallback.label,256,L"TrayAudio • Select playback devices");
         connectAudio(w);
-        refresh(w,true);
+        scan(w);
+        refresh(w);
         return 0;
     }
+    case rescan:
+        SetTimer(w,1,250,nullptr);
+        return 0;
     case WM_TIMER:
+        if (menuOpen) return 0;
         KillTimer(w,1);
         connectAudio(w);
+        scan(w);
         refresh(w);
         return 0;
     case changed:
         refresh(w);
         return 0;
-    case tray:
-        if (wp<1 || wp>2) return 0;
-        if (lp==WM_LBUTTONUP) {
-            if (!selectOutput(int(wp-1))) {
-                auto notice=icons[wp-1];
+    case tray: {
+        auto p=find((UINT)wp);
+        if (!p || !p->installed || menuOpen) return 0;
+        if (lp==WM_RBUTTONUP || (!p->id && lp==WM_LBUTTONUP)) menu(w,*p);
+        else if (lp==WM_LBUTTONUP) {
+            if (!selectOutput(p->id)) {
+                auto notice=p->icon;
                 notice.uFlags=NIF_INFO;
                 notice.dwInfoFlags=NIIF_WARNING;
-                wcscpy_s(notice.szInfoTitle,L"Nie można zmienić wyjścia audio");
-                StringCchPrintfW(notice.szInfo,ARRAYSIZE(notice.szInfo),L"Sprawdź połączenie z urządzeniem %ls.",labels[wp-1]);
+                wcscpy_s(notice.szInfoTitle,L"Could not switch audio output");
+                StringCchPrintfW(notice.szInfo,ARRAYSIZE(notice.szInfo),L"Check the connection to %.220ls.",p->label);
                 Shell_NotifyIconW(NIM_MODIFY,&notice);
             }
             refresh(w);
-        } else if (lp==WM_RBUTTONUP) {
-            POINT p;
-            GetCursorPos(&p);
-            HMENU menu=CreatePopupMenu();
-            TrayStartup startup(L"TrayAudio");
-            startup.append(menu,2);
-            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
-            AppendMenuW(menu,MF_STRING,1,L"Zakończ");
-            SetForegroundWindow(w);
-            int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,w,nullptr);
-            DestroyMenu(menu);
-            if (choice==2) startup.toggle(w);
-            PostMessageW(w,choice==1?WM_CLOSE:WM_NULL,0,0);
         }
         return 0;
+    }
     case WM_DESTROY:
         if (devices) {
             devices->UnregisterEndpointNotificationCallback(listener);
             devices->Release();
         }
         listener=nullptr;
-        for (auto& icon:icons) Shell_NotifyIconW(NIM_DELETE,&icon);
-        for (auto& pair:images) for (auto image:pair) DestroyIcon(image);
+        hide(fallback);
+        while (outputs) {
+            auto p=outputs;
+            outputs=p->next;
+            hide(*p);
+            CoTaskMemFree(p->id);
+            HeapFree(GetProcessHeap(),0,p);
+        }
+        Artwork::clear();
         PostQuitMessage(0);
         return 0;
     }
@@ -240,7 +363,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int) {
     // The tray thread has no text input controls.
     ImmDisableIME(0);
-    HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\TrayAudio_EV2333W");
+    HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\TrayTools.TrayAudio");
     if (!mutex || GetLastError()==ERROR_ALREADY_EXISTS) return 0;
     if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 1;
     WNDCLASSW cls{};

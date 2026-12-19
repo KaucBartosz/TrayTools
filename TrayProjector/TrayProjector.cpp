@@ -85,8 +85,8 @@ void apply(bool extend) {
     info.uFlags=NIF_INFO;
     info.dwInfoFlags=NIIF_WARNING;
     StringCchCopyW(info.szInfoTitle,64,L"TrayProjector");
-    StringCchPrintfW(info.szInfo,256,L"Nie udało się ustawić trybu „%ls”. Sprawdź podłączenie ekranu. Kod Windows %ld.",
-                     extend?L"Rozszerz":L"Duplikuj",code);
+    StringCchPrintfW(info.szInfo,256,L"Could not switch to %ls. Check the display connection. Windows error %ld.",
+                     extend?L"Extend":L"Duplicate",code);
     Shell_NotifyIconW(NIM_MODIFY,&info);
 }
 void checkScreens() {
@@ -136,25 +136,25 @@ bool load(LPCWSTR name) {
 void save(LPCWSTR name,bool value) {
     DWORD number=value;
     if (RegSetKeyValueW(HKEY_CURRENT_USER,key,name,REG_DWORD,&number,sizeof(number))!=ERROR_SUCCESS)
-        MessageBoxW(Tray::hwnd,L"Nie udało się zapisać ustawienia.",L"TrayProjector",MB_ICONWARNING);
+        MessageBoxW(Tray::hwnd,L"Could not save this setting.",L"TrayProjector",MB_ICONWARNING);
 }
 void update() {
     wchar_t tip[128];
-    StringCchPrintfW(tip,128,L"TrayProjector · %ls%ls",extendMode?L"Rozszerz":L"Duplikuj",
-                     guard?L" · Pilnuj duplikowania":automatic?L" · Automatycznie":L"");
+    StringCchPrintfW(tip,128,L"TrayProjector · %ls%ls",extendMode?L"Extend":L"Duplicate",
+                     guard?L" · Keep duplicate mode":automatic?L" · Automatic":L"");
     Tray::show(projector,tip);
 }
 void menu() {
     HMENU m=CreatePopupMenu();
-    AppendMenuW(m,MF_GRAYED,0,L"Po kliknięciu ikony");
-    AppendMenuW(m,!extendMode?MF_CHECKED:0,1,L"Duplikuj");
-    AppendMenuW(m,extendMode?MF_CHECKED:0,2,L"Rozszerz");
+    AppendMenuW(m,MF_GRAYED,0,L"On left-click");
+    AppendMenuW(m,!extendMode?MF_CHECKED:0,1,L"Duplicate");
+    AppendMenuW(m,extendMode?MF_CHECKED:0,2,L"Extend");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,guard?MF_CHECKED:0,6,L"Pilnuj duplikowania na laptopie");
-    AppendMenuW(m,automatic?MF_CHECKED:0,3,L"Zastosuj po podłączeniu ekranu");
+    AppendMenuW(m,guard?MF_CHECKED:0,6,L"Keep laptop display duplicated");
+    AppendMenuW(m,automatic?MF_CHECKED:0,3,L"Apply when a display connects");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,0,4,L"Duplikuj teraz");
-    AppendMenuW(m,0,5,L"Rozszerz teraz");
+    AppendMenuW(m,0,4,L"Duplicate now");
+    AppendMenuW(m,0,5,L"Extend now");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     HRESULT com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     TrayStartup startup(L"TrayProjector");

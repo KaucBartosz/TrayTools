@@ -258,8 +258,10 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\TrayTools.TrayNetwork");
     if (!mutex || GetLastError()==ERROR_ALREADY_EXISTS) return 0;
-    pl=PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_POLISH;
     if (!locateIni()) return 1;
+    wchar_t language[16]{};
+    GetPrivateProfileStringW(L"General",L"Language",L"en",language,ARRAYSIZE(language),ini);
+    pl=_wcsicmp(language,L"pl")==0;
     loadTuning();
     extras=readSetting(L"Icons",0,0,7);
     theme=readSetting(L"Theme",0,0,2);

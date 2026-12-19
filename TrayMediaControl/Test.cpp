@@ -7,8 +7,8 @@ int wmain() {
     Volume::Wheel wheel;
     assert(!wheel.steps(60,100));
     assert(wheel.steps(60,110)==1);
-    assert(wheel.steps(2400,120)==9);
-    assert(!wheel.steps(120,250));
+    assert(wheel.steps(2400,120)==20);
+    assert(wheel.steps(120,250)==1);
     assert(wheel.steps(-120,1150)==-1);
     assert(Volume::adjusted(.99f,1)==100 && Volume::adjusted(.01f,-1)==0);
     for (int step=1;step<=10;step++) {
@@ -16,9 +16,11 @@ int wmain() {
         Volume::Wheel fast;
         assert(Volume::adjusted(.5f,1)==50+step);
         assert(Volume::adjusted(.5f,-1)==50-step);
-        assert(fast.steps(120*30,100)==20/step);
-        assert(fast.steps(120,500)==0);
-        assert(fast.steps(-120,1101)==-1);
+        assert(fast.steps(120*30,100)==30);
+        assert(fast.steps(120,500)==1);
+        assert(fast.steps(-120*30,501)==-30);
+        assert(Volume::adjusted(.5f,100)==100);
+        assert(Volume::adjusted(.5f,-100)==0);
     }
     Volume::step=2;
     puts("Wheel OK");

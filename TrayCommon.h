@@ -42,7 +42,7 @@ void show(HICON icon,LPCWSTR tip) {
 }
 int menu(HMENU m) {
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,0,99,L"Zakończ");
+    AppendMenuW(m,0,99,L"Exit");
     POINT p;
     GetCursorPos(&p);
     SetForegroundWindow(hwnd);

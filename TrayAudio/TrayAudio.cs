@@ -55,7 +55,7 @@ public static class Audio {
         try {
             uint state;
             device.GetState(out state);
-            if (state != 1) throw new InvalidOperationException("Urządzenie jest odłączone lub wyłączone.");
+            if (state != 1) throw new InvalidOperationException("The device is disconnected or disabled.");
         } finally { Marshal.ReleaseComObject(device); }
         var policy = (IPolicyConfig)Create("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9");
         try {
@@ -95,7 +95,7 @@ class OutputIcon : IDisposable {
     }
     public OutputIcon(bool phones, ContextMenuStrip menu) {
         id = phones ? Audio.Phones : Audio.Monitor;
-        label = phones ? "Słuchawki (2 — High Definition Audio Device)" : "4 - EV2333W (3 — AMD High Definition Audio Device)";
+        label = phones ? "Headphones (2 — High Definition Audio Device)" : "4 - EV2333W (3 — AMD High Definition Audio Device)";
         active = Draw(phones,true);
         idle = Draw(phones,false);
         tray.ContextMenuStrip = menu;
@@ -103,9 +103,9 @@ class OutputIcon : IDisposable {
             if (e.Button != MouseButtons.Left) return;
             try {
                 Audio.SelectOutput(id);
-                if (Audio.Current(1) != id) throw new InvalidOperationException("Windows nie zmienił wyjścia audio.");
+                if (Audio.Current(1) != id) throw new InvalidOperationException("Windows did not switch the audio output.");
             } catch (Exception ex) {
-                tray.ShowBalloonTip(4000,"Nie można wybrać urządzenia",label + Environment.NewLine + ex.Message,ToolTipIcon.Warning);
+                tray.ShowBalloonTip(4000,"Could not select the device",label + Environment.NewLine + ex.Message,ToolTipIcon.Warning);
             }
         };
         Update(null);
@@ -115,7 +115,7 @@ class OutputIcon : IDisposable {
         bool on = current == id;
         Icon next = on ? active : idle;
         if (tray.Icon == next) return;
-        tray.Text = (on ? "Aktywne • " : "") + label;
+        tray.Text = (on ? "Active • " : "") + label;
         tray.Icon = next;
     }
     public void Dispose() {
@@ -135,7 +135,7 @@ class Program {
             using (var monitor = new OutputIcon(false,menu))
             using (var phones = new OutputIcon(true,menu))
             using (var timer = new Timer { Interval = 1000 }) {
-                menu.Items.Add("Zamknij TrayAudio", null, delegate { Application.Exit(); });
+                menu.Items.Add("Exit", null, delegate { Application.Exit(); });
                 EventHandler refresh = delegate {
                     string current = null;
                     try { current = Audio.Current(1); }

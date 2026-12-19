@@ -3,6 +3,11 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public class Probe {
+public static int TrayId(string endpoint){
+    uint hash=2166136261;
+    foreach(char c in endpoint) hash=unchecked((hash ^ c)*16777619);
+    return 1+(int)(hash%60000);
+}
 [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string n);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,int wp,int lp);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr w,out uint pid);
@@ -21,11 +26,12 @@ $comm=[Audio]::Current(2)
 try {
     foreach($i in 1,2){
         $target=if($i -eq 1){[Audio]::Monitor}else{[Audio]::Phones}
-        [void][Probe]::PostMessage($w,32769,$i,514)
+        $trayId=[Probe]::TrayId($target)
+        [void][Probe]::PostMessage($w,32769,$trayId,514)
         Start-Sleep -Milliseconds 600
         if([Audio]::Current(1) -ne $target -or [Audio]::Current(0) -ne $target -or [Audio]::Current(2) -ne $comm){throw "Audio $i failed"}
         "Audio $i OK"
-        [void][Probe]::PostMessage($w,32769,$i,517)
+        [void][Probe]::PostMessage($w,32769,$trayId,517)
         Start-Sleep -Milliseconds 400
         $open=[Probe]::Menu($w)
         [void][Probe]::PostMessage($w,31,0,0)

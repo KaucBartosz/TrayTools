@@ -17,8 +17,6 @@ HHOOK hook;
 RECT rect;
 struct Wheel {
     int rest=0;
-    ULONGLONG times[20]{};
-    unsigned index=0;
     ULONGLONG last=0;
     int steps(int delta,ULONGLONG now) {
         if (now-last>500 || (rest<0 && delta>0) || (rest>0 && delta<0)) rest=0;
@@ -26,13 +24,7 @@ struct Wheel {
         rest+=delta;
         int n=rest/WHEEL_DELTA;
         rest%=WHEEL_DELTA;
-        int allowed=0;
-        while (allowed<abs(n) && (!times[index] || now-times[index]>=1000)) {
-            times[index]=now;
-            index=(index+1)%(20/step);
-            ++allowed;
-        }
-        return n<0?-allowed:allowed;
+        return n;
     }
 } wheel;
 
@@ -183,8 +175,8 @@ void change(int delta) {
     if (!enabled || !steps) return;
     int level=volume(steps);
     wchar_t tip[128];
-    if (level<0) StringCchCopyW(tip,128,L"TrayMediaControl · Nie rozpoznano sesji audio");
-    else StringCchPrintfW(tip,128,L"TrayMediaControl · Głośność aplikacji %d%%",level);
+    if (level<0) StringCchCopyW(tip,128,L"TrayMediaControl · No matching audio session");
+    else StringCchPrintfW(tip,128,L"TrayMediaControl · App volume %d%%",level);
     Tray::show(Tray::data.hIcon,tip);
     SetTimer(Tray::hwnd,tipTimer,1500,nullptr);
 }
@@ -192,7 +184,7 @@ void setStep(int n) {
     if (n<1 || n>10) return;
     DWORD value=n;
     if (RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Step",REG_DWORD,&value,sizeof(value))!=ERROR_SUCCESS) {
-        MessageBoxW(Tray::hwnd,L"Nie udało się zapisać ustawienia.",L"TrayMediaControl",MB_ICONWARNING);
+        MessageBoxW(Tray::hwnd,L"Could not save this setting.",L"TrayMediaControl",MB_ICONWARNING);
         return;
     }
     step=n;
@@ -207,7 +199,7 @@ void load() {
 void toggleSetting() {
     DWORD value=!enabled;
     if (RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Wheel",REG_DWORD,&value,sizeof(value))!=ERROR_SUCCESS)
-        MessageBoxW(Tray::hwnd,L"Nie udało się zapisać ustawienia.",L"TrayMediaControl",MB_ICONWARNING);
+        MessageBoxW(Tray::hwnd,L"Could not save this setting.",L"TrayMediaControl",MB_ICONWARNING);
     else enabled=value;
     if (!enabled) stop();
 }

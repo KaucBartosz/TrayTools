@@ -58,11 +58,11 @@ private:
     }
 public:
     void append(HMENU menu,UINT id) const {
-        AppendMenuW(menu,shown==On?MF_CHECKED:0,id,L"Uruchamiaj z Windows");
+        AppendMenuW(menu,shown==On?MF_CHECKED:0,id,L"Start with Windows");
     }
     void toggle(HWND owner) const {
         if (shown==Conflict || inspect()!=shown || !(shown==On?DeleteFileW(file):link(true)) ||
             inspect()!=(shown==On?Off:On))
-            MessageBoxW(owner,L"Nie zmieniono autostartu. Sprawdź skrót i uprawnienia w folderze Autostart.",name,MB_ICONWARNING);
+            MessageBoxW(owner,L"Could not change startup settings. Check the shortcut and permissions in your Startup folder.",name,MB_ICONWARNING);
     }
 };

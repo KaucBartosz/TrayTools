@@ -98,9 +98,9 @@ void refresh(bool select) {
         info->get_PlaybackStatus(&status);
         info->Release();
     }
-    LPCWSTR tip=!manager?L"TrayMediaControl · Klawisz multimedialny":
-        !session?L"TrayMediaControl · Brak aktywnej sesji":
-        status==4?L"TrayMediaControl · Pauza":L"TrayMediaControl · Odtwórz";
+    LPCWSTR tip=!manager?L"TrayMediaControl · Media key":
+        !session?L"TrayMediaControl · No active media session":
+        status==4?L"TrayMediaControl · Pause":L"TrayMediaControl · Play";
     if (!Tray::added || wcscmp(tip,Tray::data.szTip))
         Tray::show(status==4?pauseIcon:playIcon,tip);
 }
@@ -159,14 +159,14 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
             auto m=CreatePopupMenu();
             AppendMenuW(m,MF_GRAYED,0,Tray::data.szTip);
             Volume::stop();
-            AppendMenuW(m,Volume::enabled?MF_CHECKED:0,1,L"Zmiana głośności za pomocą kółka myszy");
+            AppendMenuW(m,Volume::enabled?MF_CHECKED:0,1,L"Adjust volume with the mouse wheel");
             HMENU steps=CreatePopupMenu();
             for (int i=1;i<=10;i++) {
                 wchar_t label[16];
                 StringCchPrintfW(label,16,L"%d%%",i);
                 AppendMenuW(steps,i==Volume::step?MF_CHECKED:0,10+i,label);
             }
-            AppendMenuW(m,MF_POPUP,(UINT_PTR)steps,L"Skok głośności");
+            AppendMenuW(m,MF_POPUP,(UINT_PTR)steps,L"Volume step");
             AppendMenuW(m,MF_SEPARATOR,0,nullptr);
             TrayStartup startup(L"TrayMediaControl");
             startup.append(m,2);
