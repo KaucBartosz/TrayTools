@@ -4,7 +4,19 @@ Six small, independent utilities for the Windows system tray. Switch audio outpu
 
 Run individual executables directly or use the [optional Windows installer](Installer/README.md). Select the tools you want and open **TrayTools Manager** from Start to launch them or enable **Start with Windows**. The manager can be closed at any time. No background service is required.
 
-**Building a new tool?** Keep the main action one click away and let the process sleep whenever it can. See the [TrayTools design philosophy](PHILOSOPHY.md) for shared conventions, resource targets, and release checks.
+## See TrayTools in action
+
+**[▶ Watch the 15-second animated demo (MP4)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)** · [Video file in this repository](X-Graphics/TrayTools-demo.mp4)
+
+See how to switch audio outputs, pause music, adjust volume, check network traffic and highlight the pointer.
+
+| TrayTools overview | Audio and media controls |
+| --- | --- |
+| [![Six Windows utilities in one tray panel](X-Graphics/1-TrayTools.png)](X-Graphics/1-TrayTools.png) | [![Switch between headphones and speakers and control playback](X-Graphics/2-Audio.png)](X-Graphics/2-Audio.png) |
+| **Network traffic** | **Shortcut drawers** |
+| [![TrayNetwork graph showing 60 seconds of downloads and uploads](X-Graphics/3-Network.png)](X-Graphics/3-Network.png) | [![TrayShortcut drawer with colorful pixel art icons](X-Graphics/4-Shortcuts.png)](X-Graphics/4-Shortcuts.png) |
+
+## Mouse controls
 
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
@@ -14,6 +26,8 @@ Run individual executables directly or use the [optional Windows installer](Inst
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
 | [TrayPointer](TrayPointer/README.md) | Toggle the halo or laser dot | Find the cursor and configure shake detection, cursor growth, and click indicators |
 | [TrayShortcut](TrayShortcut/README.md) | Open a shortcut or expand a drawer | Organize drawers, customize shortcuts and import or export layouts |
+
+**Building a new tool?** Keep the main action one click away and let the process sleep whenever it can. See the [TrayTools design philosophy](PHILOSOPHY.md) for shared conventions, resource targets, and release checks.
 
 ## Getting started
 
