@@ -79,3 +79,6 @@ Each script writes the executable into its own project folder. Only the matching
 - `TrayNetwork\test.cmd` checks configuration, startup registration in a test key, connection quality, and Ultra Eco. Add `live` for real network probes.
 - `TrayAudio\test.cmd` checks all 11 icon designs and per-device settings using a temporary registry key without switching outputs.
 - `TrayAudio\test-clicks.ps1` **changes the active audio output** during the test. It requires the original device IDs, the running utility, and the legacy test helper.
+
+
+### Inspired by ❤️ - https://github.com/krisgfx9/Wireless-Device-Battery-Monitor
