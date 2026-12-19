@@ -1,8 +1,8 @@
 # TrayTools 🧰
 
-Five small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, check network quality, or highlight your pointer without opening a full application window.
+Six small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, check network quality, highlight your pointer, or open a shortcut.
 
-Each tool runs from a single executable. Pick the ones you need. There is no installer, shared launcher, or background service.
+Run individual executables directly or use the [optional Windows installer](Installer/README.md). Select the tools you want and open **TrayTools Manager** from Start to launch them or enable **Start with Windows**. The manager can be closed at any time. No background service is required.
 
 **Building a new tool?** Keep the main action one click away and let the process sleep whenever it can. See the [TrayTools design philosophy](PHILOSOPHY.md) for shared conventions, resource targets, and release checks.
 
@@ -13,14 +13,21 @@ Each tool runs from a single executable. Pick the ones you need. There is no ins
 | [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
 | [TrayPointer](TrayPointer/README.md) | Toggle the halo or laser dot | Find the cursor and configure shake detection, cursor growth, and click indicators |
+| [TrayShortcut](TrayShortcut/README.md) | Open a shortcut or expand a drawer | Organize drawers, customize shortcuts and import or export layouts |
 
 ## Getting started
 
-1. On Windows 10 or 11 x64, download the repository or [build from source](#building-from-source).
+For Windows 10 and 11 x64, [download the latest MSI](https://github.com/KaucBartosz/TrayTools/releases/latest), select the tools you want and open **TrayTools Manager** from Start. If you previously used portable copies, disable their startup entries first to avoid conflicts.
+
+1. For portable use, download the repository or [build from source](#building-from-source).
 2. Open the folder for the utility you want and run the executable with the same name, such as [TrayMediaControl.exe](TrayMediaControl/TrayMediaControl.exe).
 3. Look for its icon near the clock. If Windows hides it, open the tray overflow menu. Right-click the icon for settings or **Exit**.
 
-**Start with Windows** is optional for each tool. TrayAudio, TrayMediaControl, TrayProjector, and TrayPointer use individual shortcuts in your Startup folder. TrayNetwork uses the current user's registry Run key. Turn startup off before moving an executable, then enable it again from the new location.
+**Start with Windows** is optional for each tool. TrayAudio, TrayMediaControl, TrayProjector, TrayPointer and TrayShortcut use individual shortcuts in your Startup folder. TrayNetwork uses the current user's registry Run key. Turn startup off before moving an executable, then enable it again from the new location.
+
+## TrayShortcut
+
+[TrayShortcut 1.7](TrayShortcut/README.md) organizes shortcuts in searchable, pinnable drawers. Right-click a drawer and choose **TrayTools → Add TrayTools action** to control an updated utility that is already running. **Find TrayTools shortcuts** adds shortcuts for starting the tools. Choose **TrayTools → Create or refresh TrayTools drawer** for live tiles and optional native icon hiding. Any subset works, including TrayShortcut alone or with just TrayAudio and TrayMediaControl. The shared [TrayActions.h](TrayActions.h) and [TrayBridge.h](TrayBridge.h) headers are needed at build time only.
 
 ## TrayAudio
 
@@ -62,7 +69,7 @@ See the [TrayNetwork guide](TrayNetwork/README.md) for status colors, network ta
 
 ## Building from source
 
-Use a Windows x64 MinGW-w64 toolchain with C++17 support. Put `g++` on your PATH. TrayAudio and TrayNetwork also need `windres`. Keep the repository layout intact so the compiler can find the shared headers.
+Use a Windows x64 MinGW-w64 toolchain with C++17 support. Put `g++` and `windres` on your PATH. Keep the repository layout intact so the compiler can find the shared headers.
 
 Exit the tool you are rebuilding, then run its build script from the repository root in PowerShell.
 
@@ -72,11 +79,15 @@ Exit the tool you are rebuilding, then run its build script from the repository 
 .\TrayProjector\build.cmd
 .\TrayNetwork\build.cmd
 .\TrayPointer\build.cmd
+.\TrayShortcut\build.cmd
+.\TrayToolsManager\build.cmd
 ```
 
 Each script writes the executable into its own project folder. Only the matching C++ build is needed for normal use. The older TrayAudio binaries and C# source are legacy versions.
 
 ### Checks
+
+- `TrayShortcut\test.cmd` checks targets, 48 shortcut icons, eight drawer icons, editor controls, migration and temporary registry settings. Add `preview` to exercise the drawer panel. Add `live` to **run temporary EXE, BAT and CMD probes**.
 
 - `TrayPointer\test.cmd` checks gesture timing, growth, input registration and overlay handle counts without changing preferences.
 

@@ -1,0 +1,124 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="TrayTools" Manufacturer="TrayTools" Version="0.5.0" Language="1045" Codepage="1250"
+           ProductCode="FF1F65CA-91FE-4E7E-B780-8827FC0A3641" Scope="perUser" UpgradeCode="189ADBE8-85FC-4D77-8F59-BF556AED5DC5">
+    <MajorUpgrade DowngradeErrorMessage="Nowsza wersja TrayTools jest już zainstalowana."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="TrayTools.ico" SourceFile="TrayToolsManager\TrayTools.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="TrayTools.ico"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="TrayTools"/>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <Feature Id="Manager" Title="TrayTools Manager" AllowAbsent="no" Level="1">
+      <Component Directory="INSTALLFOLDER" Guid="A5D1A950-3C92-4092-957E-5B0E8CF0A377">
+        <File Id="ManagerExe" Source=".build\stage\TrayToolsManager\TrayToolsManager.exe"/>
+        <File Source="LICENSE"/>
+        <Shortcut Id="StartManager" Directory="ProgramMenuFolder" Name="TrayTools Manager"
+                  Target="[#ManagerExe]" WorkingDirectory="INSTALLFOLDER" Icon="TrayTools.ico"/>
+        <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="Manager" Type="integer" Value="1" KeyPath="yes"/>
+        <RemoveFolder Id="RemoveDir" On="uninstall"/>
+      </Component>
+    </Feature>
+    <?define Tools="TrayAudio;TrayMediaControl;TrayNetwork;TrayPointer;TrayProjector;TrayShortcut"?>
+      <Feature Id="TrayAudio" Title="TrayAudio" Level="1">
+        <Component Id="CTrayAudio" Directory="INSTALLFOLDER" Guid="c4b2386b-e214-49b2-8248-ec10debf53f7">
+          <File Source=".build\stage\TrayAudio\TrayAudio.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayAudio" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+      <Feature Id="TrayMediaControl" Title="TrayMediaControl" Level="1">
+        <Component Id="CTrayMediaControl" Directory="INSTALLFOLDER" Guid="8d5e4da1-f8b5-4e32-8f79-d98116dc6214">
+          <File Source=".build\stage\TrayMediaControl\TrayMediaControl.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayMediaControl" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+      <Feature Id="TrayNetwork" Title="TrayNetwork" Level="1">
+        <Component Id="CTrayNetwork" Directory="INSTALLFOLDER" Guid="b2794f04-064d-48e3-8bc1-3ad845f42273">
+          <File Source=".build\stage\TrayNetwork\TrayNetwork.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayNetwork" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+      <Feature Id="TrayPointer" Title="TrayPointer" Level="1">
+        <Component Id="CTrayPointer" Directory="INSTALLFOLDER" Guid="7d1addc7-3ae8-4382-ba28-053be232ae02">
+          <File Source=".build\stage\TrayPointer\TrayPointer.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayPointer" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+      <Feature Id="TrayProjector" Title="TrayProjector" Level="1">
+        <Component Id="CTrayProjector" Directory="INSTALLFOLDER" Guid="51d1b2ba-bf3e-4fdd-a561-d73497611e4e">
+          <File Source=".build\stage\TrayProjector\TrayProjector.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayProjector" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+      <Feature Id="TrayShortcut" Title="TrayShortcut" Level="1">
+        <Component Id="CTrayShortcut" Directory="INSTALLFOLDER" Guid="9819963a-d2e9-419d-96c6-11c5371083c9">
+          <File Source=".build\stage\TrayShortcut\TrayShortcut.exe"/>
+          <RegistryValue Root="HKCU" Key="Software\TrayTools\Installer" Name="TrayShortcut" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Feature>
+    <?foreach Tool in $(var.Tools)?>
+      <SetProperty Id="Pick$(var.Tool)" Value="1" After="MigrateFeatureStates" Sequence="ui" Condition="&amp;$(var.Tool)=3 OR (!$(var.Tool)=3 AND &amp;$(var.Tool)=-1)"/>
+      <CustomAction Id="Clean$(var.Tool)" FileRef="ManagerExe" ExeCommand="/cleanup $(var.Tool)" Execute="deferred" Return="ignore"/>
+      <InstallExecuteSequence>
+        <Custom Action="Clean$(var.Tool)" Before="RemoveFiles" Condition="!$(var.Tool)=3 AND &amp;$(var.Tool)=2 AND NOT UPGRADINGPRODUCTCODE"/>
+      </InstallExecuteSequence>
+    <?endforeach?>
+    <Binary Id="Logo" SourceFile="TrayToolsManager\TrayTools.ico"/>
+    <UI>
+      <UIRef Id="WixUI_Common"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ExitDialog"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="UserExit"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="CancelDlg"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" Bold="yes"/>
+      <TextStyle Id="Normal" FaceName="Segoe UI" Size="9"/>
+      <TextStyle Id="Heading" FaceName="Segoe UI" Size="14" Bold="yes"/>
+      <Property Id="DefaultUIFont" Value="Normal"/>
+      <Dialog Id="ChooseTools" Width="370" Height="270" Title="TrayTools">
+        <Control Id="Logo" Type="Icon" X="20" Y="9" Width="24" Height="24" Text="Logo" IconSize="32"/>
+        <Control Id="Title" Type="Text" X="52" Y="12" Width="298" Height="22" Text="{\Heading}TrayTools"/>
+        <Control Id="Info" Type="Text" X="20" Y="40" Width="335" Height="28" Text="Zaznacz narzędzia, które chcesz mieć na tym komputerze. TrayTools Manager będzie dostępny w menu Start."/>
+        <Control Id="TrayAudio" Type="CheckBox" X="22" Y="72" Width="135" Height="16" Property="PickTrayAudio" CheckBoxValue="1" Text="TrayAudio"/>
+        <Control Id="Desc0" Type="Text" X="160" Y="74" Width="190" Height="15" Text="Wybór wyjścia audio"/>
+        <Control Id="TrayMediaControl" Type="CheckBox" X="22" Y="96" Width="135" Height="16" Property="PickTrayMediaControl" CheckBoxValue="1" Text="TrayMediaControl"/>
+        <Control Id="Desc1" Type="Text" X="160" Y="98" Width="190" Height="15" Text="Sterowanie odtwarzaniem"/>
+        <Control Id="TrayNetwork" Type="CheckBox" X="22" Y="120" Width="135" Height="16" Property="PickTrayNetwork" CheckBoxValue="1" Text="TrayNetwork"/>
+        <Control Id="Desc2" Type="Text" X="160" Y="122" Width="190" Height="15" Text="Monitor połączenia"/>
+        <Control Id="TrayPointer" Type="CheckBox" X="22" Y="144" Width="135" Height="16" Property="PickTrayPointer" CheckBoxValue="1" Text="TrayPointer"/>
+        <Control Id="Desc3" Type="Text" X="160" Y="146" Width="190" Height="15" Text="Wyróżnianie kursora"/>
+        <Control Id="TrayProjector" Type="CheckBox" X="22" Y="168" Width="135" Height="16" Property="PickTrayProjector" CheckBoxValue="1" Text="TrayProjector"/>
+        <Control Id="Desc4" Type="Text" X="160" Y="170" Width="190" Height="15" Text="Tryby wyświetlania"/>
+        <Control Id="TrayShortcut" Type="CheckBox" X="22" Y="192" Width="135" Height="16" Property="PickTrayShortcut" CheckBoxValue="1" Text="TrayShortcut"/>
+        <Control Id="Desc5" Type="Text" X="160" Y="194" Width="190" Height="15" Text="Skróty i akcje"/>
+        <Control Id="Line" Type="Line" X="0" Y="229" Width="370" Height="1"/>
+        <Control Id="Apply" Type="PushButton" X="195" Y="240" Width="80" Height="18" Default="yes" Text="&amp;Zastosuj">
+          <Publish Property="WixUI_InstallMode" Value="Change" Condition="Installed"/>
+          <?foreach Tool in $(var.Tools)?>
+            <Publish Event="AddLocal" Value="$(var.Tool)" Condition="Pick$(var.Tool)"/>
+            <Publish Event="Remove" Value="$(var.Tool)" Condition="NOT Pick$(var.Tool)"/>
+          <?endforeach?>
+          <Publish Event="EndDialog" Value="Return"/>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="282" Y="240" Width="68" Height="18" Cancel="yes" Text="Anuluj">
+          <Publish Event="SpawnDialog" Value="CancelDlg"/>
+        </Control>
+        <Control Id="Uninstall" Type="PushButton" X="20" Y="240" Width="100" Height="18" Hidden="yes" ShowCondition="Installed" Text="Odinstaluj całość">
+          <Publish Property="WixUI_InstallMode" Value="Remove"/>
+          <Publish Event="Remove" Value="ALL"/>
+          <Publish Event="EndDialog" Value="Return"/>
+        </Control>
+      </Dialog>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999"/>
+      <InstallUISequence>
+        <Show Dialog="ChooseTools" Before="ProgressDlg" Condition="NOT RESUME AND NOT Preselected AND NOT PATCH"/>
+      </InstallUISequence>
+    </UI>
+  </Package>
+</Wix>
