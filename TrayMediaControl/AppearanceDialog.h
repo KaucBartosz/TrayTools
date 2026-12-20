@@ -117,9 +117,11 @@ void paint(DRAWITEMSTRUCT& d) {
     int frame=playing && cfg.mode==2 && cfg.animate && motion?preview:0;
     int shape=playing?shapeFor(4,true):cfg.shape[slot];
     bool cacheFrame=playing && shape!=BadApple;
-    if(shape==BadApple) frame=cfg.animate && motion?movieFrame(GetTickCount64()-movieStart):60;
+    bool breathe=playing && cfg.mode==2 && cfg.effect==6;
+    if(cacheFrame) frame=cachedFrame(shape,frame,breathe);
+    if(shape==BadApple) frame=cfg.animate && motion?movieFrame(clock.elapsed(),clock.frequency):60;
     HICON h=cacheFrame?previewFrames[frame]:nullptr;
-    if(!h) h=render(slot,shape,frame,false,playing && cfg.mode==2 && cfg.effect==6,playing && cfg.mode==2);
+    if(!h) h=render(slot,shape,frame,false,breathe,playing && cfg.mode==2);
     if(h) {
         int n=GetSystemMetrics(SM_CXSMICON);
         DrawIconEx(d.hDC,(d.rcItem.right-n)/2,(d.rcItem.bottom-n)/2,h,n,n,0,nullptr,DI_NORMAL);
@@ -158,7 +160,13 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
     }
     if(msg==WM_DESTROY) { clearPreview(); return TRUE; }
     if(msg==WM_DRAWITEM) { paint(*(DRAWITEMSTRUCT*)l); return TRUE; }
-    if(msg==WM_TIMER) { preview=(preview+1)%frames; InvalidateRect(GetDlgItem(h,73),nullptr,FALSE); return TRUE; }
+    if(msg==WM_TIMER && w==1) {
+        // DialogBox runs a nested loop, so keep the tray moving with the preview.
+        if(running && clock.timer) draw(true);
+        preview=(preview+1)%frames;
+        InvalidateRect(GetDlgItem(h,73),nullptr,FALSE);
+        return TRUE;
+    }
     if(msg==WM_CLOSE) { EndDialog(h,IDCANCEL); return TRUE; }
     if(msg!=WM_COMMAND || filling) return FALSE;
     int id=LOWORD(w),event=HIWORD(w),i=id%10;

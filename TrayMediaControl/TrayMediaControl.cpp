@@ -184,6 +184,14 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
     case changed: refresh(true); return 0;
     case playback: refresh(false); return 0;
     case Volume::scroll: if(!Look::hidden) Volume::change((short)w); return 0;
+    case WM_ENTERMENULOOP:
+        Look::inMenu=true;
+        if(Look::running) SetTimer(h,Look::tick,1000/Look::cfg.fps,nullptr);
+        break;
+    case WM_EXITMENULOOP:
+        Look::inMenu=false;
+        if(Look::clock.timer) KillTimer(h,Look::tick);
+        break;
     case WM_TIMER:
         if (w==Volume::hoverTimer) { Volume::hover(); return 0; }
         if (w==Volume::tipTimer) { KillTimer(h,w); Volume::showing=false; refresh(false); return 0; }
@@ -235,7 +243,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
         return 0;
     }
     HRESULT hr=RoInitialize(RO_INIT_MULTITHREADED);
-    int result=Tray::run(instance,L"TrayMediaControl",proc);
+    int result=Tray::run(instance,L"TrayMediaControl",proc,Look::messageLoop);
     if (SUCCEEDED(hr)) RoUninitialize();
     return result;
 }

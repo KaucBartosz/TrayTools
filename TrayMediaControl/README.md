@@ -4,6 +4,10 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## New in 1.5.0
+
+Playback animations use more precise timing and skip duplicate tray updates. The equalizer keeps listening during silence and resumes as sound returns. Bad Apple!! reuses drawing buffers and a palette lookup table. [See the performance comparison](../.github/releases/v1.5.0.md).
+
 ## New in 1.4.0
 
 Open **Appearance**, select an animation and click the **Foreground** and **Background** swatches or enter six-digit hex colors. Picking a background makes it opaque. Check **Transparent background** to show the taskbar behind the animation. **Swap colors** exchanges the two colors. **Reset colors** restores the selected effect's original palette. **Reset defaults** clears all custom palettes.
@@ -84,6 +88,7 @@ Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave
 
 - **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview inside the dialog simulates playback.
 - Equalizer, Audio waveform and Sound waves can use **Audio level**. **Frequency bands** measures separate frequencies for the equalizer and uses the level for the other two. Sensitivity controls the response. The equalizer supports 3, 5 or 7 bars. Rounded tips require 3 or 5 bars.
+- The tray skips identical frames. During silence, the meter keeps listening while the icon settles and stops refreshing. Normal playback uses a high-resolution timer when available. While a menu or the Appearance dialog is open, Windows message timers take over.
 - Reactive modes read the default multimedia output mix through WASAPI loopback. Other applications can affect it and a player routed elsewhere may be absent. Samples stay in memory. If capture is unavailable the animation uses decorative frames. Capture stops when playback pauses or the tray icon is managed by TrayShortcut.
 
 ## Track details

@@ -98,9 +98,45 @@ bool pixel(int shape,int x,int y,int frame,bool live) {
 // Source frames are 16x12 grayscale at 15 fps. Sample by elapsed time
 // so slower tray refresh rates skip frames without slowing the movie.
 constexpr int movieSize=16*12, movieFrames=3286;
-ULONGLONG movieStart;
-int movieFrame(ULONGLONG elapsed) {
-    return int(elapsed*15/1000%movieFrames);
+// Absolute deadlines avoid accumulating timer rounding and draw time.
+struct FrameClock {
+    HANDLE timer=nullptr;
+    LONGLONG start=0,frequency=0;
+    ULONGLONG index=0;
+    static LONGLONG now() {
+        LARGE_INTEGER q;
+        QueryPerformanceCounter(&q);
+        return q.QuadPart;
+    }
+    void reset() {
+        if(timer) CloseHandle(timer);
+        timer=nullptr;
+        index=0;
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        frequency=f.QuadPart;
+        start=now();
+    }
+    LONGLONG elapsed() const { return now()-start; }
+    bool arm() {
+        // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, supported from Windows 10 1803.
+        if(!timer) timer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_MODIFY_STATE|SYNCHRONIZE);
+        if(!timer) return false;
+        LONGLONG elapsed=now()-start;
+        ULONGLONG next=elapsed*cfg.fps/frequency+1;
+        index=next>index?next:index+1;
+        LONGLONG left=(index*frequency+cfg.fps-1)/cfg.fps-elapsed;
+        LARGE_INTEGER due;
+        due.QuadPart=left>0?-(left*10000000/frequency+1):-1;
+        if(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)) return true;
+        CloseHandle(timer);
+        timer=nullptr;
+        return false;
+    }
+} clock;
+
+int movieFrame(ULONGLONG elapsed,ULONGLONG frequency) {
+    return int(elapsed*15/frequency%movieFrames);
 }
 const BYTE* movieData() {
     HMODULE app=GetModuleHandleW(nullptr);
@@ -116,6 +152,32 @@ DWORD blend(EffectColors p,unsigned level) {
     }
     return result;
 }
+// Quantize audio to exactly the dimensions the 16x16 renderer can display.
+struct AudioFrame {
+    BYTE size[16]{};
+    bool operator==(const AudioFrame& other) const {
+        return !memcmp(size,other.size,sizeof(size));
+    }
+};
+AudioFrame audioFrame(int shape) {
+    AudioFrame a;
+    if(shape==Bars) for(int i=0;i<cfg.bars;i++) a.size[i]=int(12*Meter::levels[i]+.5);
+    if(shape==Wave) for(int i=0;i<16;i++) a.size[i]=int(7*Meter::wave[i]);
+    if(shape==Loud) a.size[0]=int(Meter::levels[0]*2+.5);
+    return a;
+}
+Tray::IconSurface surface;
+struct MoviePalette {
+    DWORD colors[256]{};
+    EffectColors last{};
+    bool valid=false;
+    void update(EffectColors p) {
+        if(valid && p.fg==last.fg && p.bg==last.bg && p.transparent==last.transparent) return;
+        for(int i=0;i<256;i++) colors[i]=blend(p,i);
+        last=p;
+        valid=true;
+    }
+} moviePalette;
 HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,bool animated=false) {
     auto p=effectColors();
     DWORD background=p.transparent?0:0xff000000u|p.bg;
@@ -123,9 +185,10 @@ HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,boo
         static const BYTE* movie=movieData();
         if(movie) {
             auto pixels=movie+frame*movieSize;
-            return Tray::draw([=](int x,int y)->DWORD {
+            moviePalette.update(p);
+            return surface.draw([=](int x,int y)->DWORD {
                 if(y<2 || y>=14) return 0;
-                return blend(p,pixels[(y-2)*16+x]);
+                return moviePalette.colors[pixels[(y-2)*16+x]];
             },true);
         }
         shape=Pause;
@@ -143,7 +206,8 @@ HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,boo
     }
     DWORD ink=0xff000000;
     for(int i=0;i<24;i+=8) ink|=(((rgb>>i)&255)*brightness/100)<<i;
-    return Tray::draw([=](int x,int y){return pixel(shape,x,y,frame,live)?ink:background;});
+    auto paint=[=](int x,int y){return pixel(shape,x,y,frame,live)?ink:background;};
+    return live?surface.draw(paint):Tray::draw(paint);
 }
 int slotFor(int status,bool present) {
     if(!present) return cfg.idle?2:0;
@@ -157,11 +221,33 @@ int shapeFor(int status,bool present) {
 constexpr UINT tick=50;
 HICON cache[frames],dynamicIcon;
 int phase,state;
+int lastMovie=-1;
+AudioFrame lastAudio;
+bool inMenu;
+int cachedFrame(int shape,int frame,bool breathe) {
+    if(breathe) {
+        // A custom Pause shape can have its own motion as well as brightness.
+        if(shape==Bars || shape==Wave || shape==Sine || shape==Pulse || shape==Loud || shape==Vinyl) return frame;
+        return frame>frames/2?frames-frame:frame;
+    }
+    if(shape==Loud) return frame/8*8;
+    if(shape==Pulse) return (16*frame/frames*frames+15)/16;
+    if(shape==Wave) return frame%12;
+    if(shape>=ShadowApple && shape<=Butterfly) {
+        auto& sequence=silhouettes[shape-ShadowApple];
+        for(int i=0;i<frame;i++)
+            if(!memcmp(sequence[i],sequence[frame],sizeof(sequence[i]))) return i;
+    }
+    return frame;
+}
 bool present,running,hidden;
 wchar_t tip[128];
 void clear() {
     KillTimer(Tray::hwnd,tick);
     running=false;
+    clock.reset();
+    surface.reset();
+    lastMovie=-1;
     Meter::stop();
     for(auto& h:cache) { if(h) DestroyIcon(h); h=nullptr; }
     if(dynamicIcon) DestroyIcon(dynamicIcon);
@@ -174,11 +260,29 @@ void draw(bool advance=false) {
     bool live=running && cfg.source && cfg.effect<=2 && Meter::read(cfg.bars,cfg.gain,cfg.source==2 && !cfg.effect);
     if(advance) phase=(phase+1)%frames;
     bool dynamic=live || shape==BadApple;
-    int frame=shape==BadApple?(running?movieFrame(GetTickCount64()-movieStart):60):phase;
-    auto& h=cache[phase];
-    if(!dynamic && !h) h=render(slot,shape,phase,false,cfg.mode==2 && state==4 && cfg.effect==6,present && cfg.mode==2 && state==4);
-    auto icon=dynamic?render(slot,shape,frame,live,false,true):h;
+    bool breathe=present && cfg.mode==2 && state==4 && cfg.effect==6;
+    int frame=shape==BadApple?(running?movieFrame(clock.elapsed(),clock.frequency):60):phase;
+    bool canSkip=advance && Tray::added && Tray::data.hIcon;
+    AudioFrame audio;
+    if(live) {
+        audio=audioFrame(shape);
+        if(canSkip && dynamicIcon && audio==lastAudio) return;
+    }
+    if(canSkip && shape==BadApple && lastMovie>=0) {
+        auto data=movieData();
+        if(data && !memcmp(data+frame*movieSize,data+lastMovie*movieSize,movieSize)) return;
+    }
+    HICON icon;
+    if(dynamic) icon=render(slot,shape,frame,live,false,true);
+    else {
+        auto& h=cache[cachedFrame(shape,phase,breathe)];
+        if(!h) h=render(slot,shape,phase,false,breathe,present && cfg.mode==2 && state==4);
+        icon=h;
+        if(canSkip && icon==Tray::data.hIcon) return;
+    }
     if(!icon) return;
+    if(live) lastAudio=audio;
+    if(shape==BadApple) lastMovie=frame;
     if(hidden) {
         KillTimer(Tray::hwnd,100);
         if(Tray::added) Shell_NotifyIconW(NIM_DELETE,&Tray::data);
@@ -203,10 +307,30 @@ void draw(bool advance=false) {
 void rebuild() {
     clear();
     environment();
-    movieStart=GetTickCount64();
     hidden=!present && cfg.hide;
     running=present && state==4 && cfg.mode==2 && cfg.animate && motion && !Bridge::hidden;
     draw();
-    if(running) SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+    if(running && (!clock.arm() || inMenu)) SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+}
+// Wait for both frame deadlines and normal messages on the UI thread.
+void messageLoop() {
+    MSG msg;
+    for(;;) {
+        if(running && clock.timer) {
+            DWORD result=MsgWaitForMultipleObjectsEx(1,&clock.timer,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+            if(result==WAIT_OBJECT_0) {
+                draw(true);
+                if(!clock.arm()) SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+                continue;
+            }
+            if(result==WAIT_FAILED) {
+                clock.reset();
+                SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+            }
+            if(!PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) continue;
+            if(msg.message==WM_QUIT) break;
+        } else if(GetMessageW(&msg,nullptr,0,0)<=0) break;
+        DispatchMessageW(&msg);
+    }
 }
 }

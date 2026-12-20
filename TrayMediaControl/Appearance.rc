@@ -1,7 +1,7 @@
 #include <windows.h>
 #define TRAY_APP TrayMediaControl
-#define TRAY_FILE_VERSION 1,4,0,0
-#define TRAY_FILE_VERSION_TEXT "1.4.0"
+#define TRAY_FILE_VERSION 1,5,0,0
+#define TRAY_FILE_VERSION_TEXT "1.5.0"
 #include "../TrayVersion.rc"
 301 RCDATA "BadApple.gray"
 #define LIST(id,x,y,w) COMBOBOX id,x,y,w,150,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP

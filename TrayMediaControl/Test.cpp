@@ -105,11 +105,23 @@ void appearanceTests() {
     rebuild();
     assert(!running);
     clear();
-    assert(movieData() && movieFrame(1000)==15 && movieFrame(219066)==movieFrames-1 && movieFrame(219067)==0);
+    assert(movieData() && movieFrame(1000,1000)==15 && movieFrame(219066,1000)==movieFrames-1 && movieFrame(219067,1000)==0);
+    for(int f=0;f<=movieFrames;f++)
+        assert(movieFrame((f*10000000LL+14)/15,10000000)==f%movieFrames);
     for(int f:{0,60,movieFrames-1}) {
         HICON icon=render(1,BadApple,f);
         assert(icon && DestroyIcon(icon));
     }
+    surface.reset();
+    moviePalette.update({0xff0044,0x331122,0,1});
+    for(int i=0;i<256;i++) assert(moviePalette.colors[i]==blend(moviePalette.last,i));
+    cfg.bars=5;
+    Meter::levels[0]=0;
+    auto silence=audioFrame(Bars);
+    Meter::levels[0]=.01f;
+    assert(audioFrame(Bars)==silence);
+    Meter::levels[0]=.5f;
+    assert(!(audioFrame(Bars)==silence));
     DWORD gdi=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
     DWORD user=GetGuiResources(GetCurrentProcess(),GR_USEROBJECTS);
     for(unsigned i=0;i<ARRAYSIZE(effects);i++) {
@@ -119,7 +131,18 @@ void appearanceTests() {
         if(effects[i]==BadApple) {
             assert(dynamicIcon && shapeFor(4,true)==BadApple);
             for(auto icon:cache) assert(!icon);
-        } else for(auto icon:cache) assert(icon);
+        } else for(int f=0;f<frames;f++) {
+            int shape=shapeFor(4,true);
+            int k=cachedFrame(shape,f,cfg.effect==6);
+            assert(k>=0 && k<frames && cache[k]);
+            if(k!=f && shape>=ShadowApple) {
+                for(int y=0;y<16;y++) for(int x=0;x<16;x++)
+                    assert(shadowPixel(shape,x,y,f)==shadowPixel(shape,x,y,k));
+            } else if(k!=f) {
+                for(int y=0;y<16;y++) for(int x=0;x<16;x++)
+                    assert(pixel(shape,x,y,f,false)==pixel(shape,x,y,k,false));
+            }
+        }
         proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
         assert(mediaKeys==3+int(i));
     }

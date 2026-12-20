@@ -11,23 +11,43 @@ constexpr UINT callback=WM_APP+1;
 UINT created=RegisterWindowMessageW(L"TaskbarCreated");
 bool added;
 
-template<class Pixel> HICON draw(Pixel pixel,bool premultiplied=false) {
-    int n=GetSystemMetrics(SM_CXSMICON);
-    BITMAPINFO info{};
-    info.bmiHeader={sizeof(BITMAPINFOHEADER),n,-n,1,32,BI_RGB,0,0,0,0,0};
-    DWORD* p=nullptr;
-    auto bmp=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,(void**)&p,nullptr,0);
-    auto mask=CreateBitmap(n,n,1,1,nullptr);
-    if (!bmp || !mask) { DeleteObject(bmp); DeleteObject(mask); return nullptr; }
-    for (int y=0;y<n;y++) for (int x=0;x<n;x++) {
-        DWORD rgb=pixel(16*x/n,16*y/n);
-        p[y*n+x]=premultiplied?rgb:(rgb?0xff000000|rgb:0);
+// CreateIconIndirect copies the bitmaps. Retain the drawing surface only
+// when a caller needs to stream frames at the same icon size.
+struct IconSurface {
+    HBITMAP bmp=nullptr,mask=nullptr;
+    DWORD* bits=nullptr;
+    int n=0;
+    IconSurface()=default;
+    IconSurface(const IconSurface&)=delete;
+    IconSurface& operator=(const IconSurface&)=delete;
+    ~IconSurface() { reset(); }
+    void reset() {
+        if(bmp) DeleteObject(bmp);
+        if(mask) DeleteObject(mask);
+        bmp=mask=nullptr;
+        bits=nullptr;
     }
-    ICONINFO ii{TRUE,0,0,mask,bmp};
-    auto h=CreateIconIndirect(&ii);
-    DeleteObject(mask);
-    DeleteObject(bmp);
-    return h;
+    bool init() {
+        n=GetSystemMetrics(SM_CXSMICON);
+        BITMAPINFO info{};
+        info.bmiHeader={sizeof(BITMAPINFOHEADER),n,-n,1,32,BI_RGB,0,0,0,0,0};
+        bmp=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,(void**)&bits,nullptr,0);
+        mask=CreateBitmap(n,n,1,1,nullptr);
+        if(!bmp || !mask) { reset(); return false; }
+        return true;
+    }
+    template<class Pixel> HICON draw(Pixel pixel,bool premultiplied=false) {
+        if(!bmp && !init()) return nullptr;
+        for(int y=0;y<n;y++) for(int x=0;x<n;x++) {
+            DWORD rgb=pixel(16*x/n,16*y/n);
+            bits[y*n+x]=premultiplied?rgb:(rgb?0xff000000|rgb:0);
+        }
+        ICONINFO ii{TRUE,0,0,mask,bmp};
+        return CreateIconIndirect(&ii);
+    }
+};
+template<class Pixel> HICON draw(Pixel pixel,bool premultiplied=false) {
+    return IconSurface{}.draw(pixel,premultiplied);
 }
 
 void show(HICON icon,LPCWSTR tip) {
@@ -58,7 +78,7 @@ int menu(HMENU m) {
     PostMessageW(hwnd,id==99?WM_CLOSE:WM_NULL,0,0);
     return id;
 }
-int run(HINSTANCE instance,LPCWSTR name,WNDPROC proc) {
+int run(HINSTANCE instance,LPCWSTR name,WNDPROC proc,void (*loop)()=nullptr) {
     HANDLE mutex=CreateMutexW(nullptr,FALSE,name);
     if (!mutex || GetLastError()==ERROR_ALREADY_EXISTS) return 0;
     SetProcessDPIAware();
@@ -71,7 +91,8 @@ int run(HINSTANCE instance,LPCWSTR name,WNDPROC proc) {
     if (!hwnd) return 1;
     SendMessageW(hwnd,WM_APP,0,0);
     MSG msg;
-    while (GetMessageW(&msg,nullptr,0,0)>0) DispatchMessageW(&msg);
+    if(loop) loop();
+    else while (GetMessageW(&msg,nullptr,0,0)>0) DispatchMessageW(&msg);
     CloseHandle(mutex);
     return 0;
 }

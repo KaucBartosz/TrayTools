@@ -65,9 +65,16 @@ bool read(int bars,int gain,bool spectrum) {
         auto hr=capture->GetBuffer(&data,&frames,&flags,nullptr,nullptr);
         if (hr==AUDCLNT_S_BUFFER_EMPTY) break;
         if (FAILED(hr)) { stop(); return false; }
-        for (UINT32 i=0;i<frames;i++) {
+        if(flags&AUDCLNT_BUFFERFLAGS_SILENT) {
+            if(frames>=1024) ZeroMemory(samples,sizeof(samples));
+            else for(UINT32 i=0;i<frames;i++) samples[(cursor+i)%1024]=0;
+            cursor+=frames;
+        } else for (UINT32 i=0;i<frames;i++) {
             float v=0;
-            if (!(flags&AUDCLNT_BUFFERFLAGS_SILENT)) {
+            if(floating && channels==2) {
+                auto p=reinterpret_cast<float*>(data)+2*i;
+                v=(p[0]+p[1])*.5f;
+            } else {
                 for (int j=0;j<channels;j++) {
                     int k=i*channels+j;
                     v+=floating?reinterpret_cast<float*>(data)[k]:reinterpret_cast<short*>(data)[k]/32768.f;
@@ -75,18 +82,20 @@ bool read(int bars,int gain,bool spectrum) {
                 v/=channels;
             }
             samples[cursor++%1024]=v;
-            peak=fmaxf(peak,fabsf(v));
+            if(fabsf(v)>peak) peak=fabsf(v);
         }
         count+=frames;
         capture->ReleaseBuffer(frames);
     }
+    // With no new signal, keep the normal decay but avoid filtering zeros.
+    bool silent=!peak && (!count || count>=1024);
     float scale=gain*.04f;
     memmove(wave,wave+1,15*sizeof(float));
     wave[15]=fminf(1,peak*scale);
     for (int i=0;i<bars;i++) {
         // Level mode displays a rolling history, newest bar first.
         float value=i && !spectrum?wave[15-i]/scale:peak;
-        if (spectrum && count) {
+        if (spectrum && count && !silent) {
             // Goertzel filters with logarithmically spaced center frequencies.
             double coeff=2*cos(6.2831853*80*pow(100.,double(i)/(bars-1))/rate);
             double a=0,b=0;
