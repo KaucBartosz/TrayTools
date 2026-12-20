@@ -2,7 +2,7 @@
 
 Six small, independent utilities for the Windows system tray. Switch audio outputs, pause a video, restore a projector display, check network quality, highlight your pointer, or open a shortcut.
 
-Run individual executables directly or use the [optional Windows installer](Installer/README.md). Select the tools you want and open **TrayTools Manager** from Start to launch them or enable **Start with Windows**. The manager can be closed at any time. No background service is required.
+Run individual executables directly or use the [optional Windows installer](Installer/README.md). Select the tools you want and open [TrayTools Manager](TrayToolsManager/README.md) from Start to launch them or enable **Start with Windows**. The manager can be closed at any time. No background service is required.
 
 ## See TrayTools in action
 
@@ -21,8 +21,8 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
 | [TrayAudio](TrayAudio/README.md) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
-| [TrayMediaControl](#traymediacontrol) | Play or pause the current media session | Set the mouse wheel volume step |
-| [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
+| [TrayMediaControl](TrayMediaControl/README.md) | Play or pause the current media session | Set the mouse wheel volume step |
+| [TrayProjector](TrayProjector/README.md) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
 | [TrayPointer](TrayPointer/README.md) | Toggle Halo, Laser dot, or Circle | Find the cursor and configure shake detection, cursor growth, and click indicators |
 | [TrayShortcut](TrayShortcut/README.md) | Open a shortcut or expand a drawer | Organize drawers, customize shortcuts and import or export layouts |
@@ -31,7 +31,7 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 
 ## Getting started
 
-For Windows 10 and 11 x64, [download the latest MSI](https://github.com/KaucBartosz/TrayTools/releases/latest), select the tools you want and open **TrayTools Manager** from Start. If you previously used portable copies, disable their startup entries first to avoid conflicts.
+For Windows 10 and 11 x64, [download the latest MSI](https://github.com/KaucBartosz/TrayTools/releases/latest), select the tools you want and open [TrayTools Manager](TrayToolsManager/README.md) from Start. If you previously used portable copies, disable their startup entries first to avoid conflicts.
 
 1. For portable use, download the repository or [build from source](#building-from-source).
 2. Open the folder for the utility you want and run the executable with the same name, such as [TrayMediaControl.exe](TrayMediaControl/TrayMediaControl.exe).
