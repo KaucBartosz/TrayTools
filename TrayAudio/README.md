@@ -21,11 +21,15 @@ The active output is mint green. Other outputs are gray. A red slash means muted
 
 Mute and volume controls work on inactive devices too. Enable **Adjust volume with the mouse wheel** in the right-click menu. The test tone uses the current level and respects mute.
 
+![Enabling Adjust volume with the mouse wheel and reopening the menu to confirm the check mark](docs/mouse-wheel.gif)
+
 ## Switch between two favorites
 
 1. Right-click any icon and open **Profiles and favorites**.
 2. Select your headphones, check **Favorite for Quick switch** and save. Repeat for your speakers.
 3. Choose **Tray mode → Quick switch**. Click the single icon to alternate between the two outputs.
+
+![Selecting Quick switch in the Tray mode submenu and reopening it to verify the selected mode](docs/quick-switch.gif)
 
 Quick switch skips disconnected devices. If there is no other connected favorite, it opens the device list. **Single icon** always opens the list. **Multiple icons** restores separate icons and their saved visibility.
 
@@ -35,10 +39,14 @@ Use **Switch output** to select a hidden device. In Multiple icons mode, **Show 
 
 Open **Device profile and name** on an icon or choose an entry under **Profiles and favorites**. A check mark in that list identifies a favorite.
 
+In this example, **Desk headphones** is a Quick switch favorite with priority 1. Connecting the headphones selects them automatically at 25% volume. The profile caps wheel adjustments at 40%.
+
+![Creating the Desk headphones profile, enabling automatic switching and entering activation and maximum volumes](docs/device-profile.gif)
+
 - **Display name** changes the local label. Clear it to use the Windows name. **Device icon** offers 11 designs.
 - **Switch on connection** lets a newly connected device take over. Set priority from 1 (highest) to 99 (lowest). If two automatic devices connect together, the lower number wins. An equal or lower priority cannot displace the current automatic output through this rule.
 - **Restore previous output on disconnect** returns to the preceding connected output after an automatic switch. If that output is unavailable, another automatic device may take over. Manual choices survive ordinary rescans. Windows can also change defaults independently.
-- **On activation** sets a volume each time TrayAudio selects the output. **Maximum** caps activation and wheel adjustments. Both accept 0–100. Leave either blank to disable it. For example, set headphones to 25 on activation with a maximum of 40. TrayAudio cancels switching if it cannot apply the configured volume. Other apps and Windows can still exceed the maximum.
+- **On activation** sets a volume each time TrayAudio selects the output. **Maximum** caps activation and wheel adjustments. Both accept 0–100. Leave either blank to disable it. TrayAudio cancels switching if it cannot apply the configured volume. Other apps and Windows can still exceed the maximum.
 - Enable **Also use for communications on activation** to move calls with playback. Enable **Play confirmation tone on activation** for audible feedback.
 
 ## Startup and troubleshooting
