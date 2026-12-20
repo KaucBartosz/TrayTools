@@ -23,7 +23,7 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 | [TrayAudio](TrayAudio/README.md) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
 | [TrayMediaControl](TrayMediaControl/README.md) | Play or pause the current media session | Set the mouse wheel volume step |
 | [TrayProjector](TrayProjector/README.md) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
-| [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
+| [TrayNetwork](TrayNetwork/README.md) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
 | [TrayPointer](TrayPointer/README.md) | Toggle Halo, Laser dot, or Circle | Find the cursor and configure shake detection, cursor growth, and click indicators |
 | [TrayShortcut](TrayShortcut/README.md) | Open a shortcut or expand a drawer | Organize drawers, customize shortcuts and import or export layouts |
 
