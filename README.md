@@ -20,7 +20,7 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
-| [TrayAudio](#trayaudio) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
+| [TrayAudio](TrayAudio/README.md) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
 | [TrayMediaControl](#traymediacontrol) | Play or pause the current media session | Set the mouse wheel volume step |
 | [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
