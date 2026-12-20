@@ -6,18 +6,9 @@ Run individual executables directly or use the [optional Windows installer](Inst
 
 ## See TrayTools in action
 
-[![TrayTools in action. Switch outputs, pause music, scroll for volume, check traffic and highlight the cursor. Open the MP4 with sound.](X-Graphics/TrayTools-demo.gif)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
+[![TrayTools in action. Switch outputs, pause music, scroll for volume, check traffic and highlight the cursor. Download the MP4 with sound.](X-Graphics/TrayTools-demo.gif)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
 
-[▶ Watch with sound · 15 seconds (MP4)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
-
-<details>
-<summary>Video player</summary>
-
-<video controls playsinline preload="none" width="800" poster="X-Graphics/1-TrayTools.png" src="https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4"></video>
-
-[Open the video file in this repository](X-Graphics/TrayTools-demo.mp4)
-
-</details>
+[Download demo with sound · 15 seconds (MP4)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
 
 | TrayTools overview | Audio and media controls |
 | --- | --- |
