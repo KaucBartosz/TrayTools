@@ -8,8 +8,6 @@ Run individual executables directly or use the [optional Windows installer](Inst
 
 [![TrayTools in action. Switch outputs, pause music, scroll for volume, check traffic and highlight the cursor. Download the MP4 with sound.](X-Graphics/TrayTools-demo.gif)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
 
-[Download demo with sound · 15 seconds (MP4)](https://raw.githubusercontent.com/KaucBartosz/TrayTools/master/X-Graphics/TrayTools-demo.mp4)
-
 | TrayTools overview | Audio and media controls |
 | --- | --- |
 | [![Six Windows utilities in one tray panel](X-Graphics/1-TrayTools.png)](X-Graphics/1-TrayTools.png) | [![Switch between headphones and speakers and control playback](X-Graphics/2-Audio.png)](X-Graphics/2-Audio.png) |
