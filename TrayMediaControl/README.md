@@ -4,6 +4,10 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## New in 1.3.0
+
+Choose **Appearance → Animated → Bad Apple!!** to play the full 3-minute 39-second video loop in the tray. Select **15 fps** to see every embedded frame.
+
 ## New in 1.2.0
 
 Choose **Appearance → Animated** to try four black-and-white animations — **Shadow Apple**, **Pirouette**, **Eye** and **Butterfly**.
@@ -58,9 +62,11 @@ Try **Circle play** and **Circle pause**, then choose the **Sunset** palette. Le
 
 ## Animation and audio
 
-Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing, Rainbow Bunny, Shadow Apple, Pirouette, Eye or Butterfly. **Decorative** plays a repeating animation without reading audio.
+Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing, Rainbow Bunny, Shadow Apple, Pirouette, Eye, Butterfly or Bad Apple!!. **Decorative** plays a repeating animation without reading audio.
 
 ![Enlarged previews of the first seven effects at 10 fps](docs/effects.gif)
+
+**Bad Apple!!** plays the full silent video loop in grayscale. The 16 × 12 picture keeps its original aspect ratio. The refresh rate controls smoothness without changing playback speed. With motion disabled, the icon shows a still from four seconds in. The video starts over when playback resumes.
 
 **Rainbow Bunny** uses its own colors and leaves a waving rainbow trail during playback.
 

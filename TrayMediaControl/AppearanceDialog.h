@@ -86,12 +86,15 @@ void paint(DRAWITEMSTRUCT& d) {
         return;
     }
     int frame=playing && cfg.mode==2 && cfg.animate && motion?preview:0;
-    HICON h=playing?previewFrames[frame]:nullptr;
-    if(!h) h=render(slot,playing?shapeFor(4,true):cfg.shape[slot],frame,false,playing && cfg.mode==2 && cfg.effect==6);
+    int shape=playing?shapeFor(4,true):cfg.shape[slot];
+    bool cacheFrame=playing && shape!=BadApple;
+    if(shape==BadApple) frame=cfg.animate && motion?movieFrame(GetTickCount64()-movieStart):60;
+    HICON h=cacheFrame?previewFrames[frame]:nullptr;
+    if(!h) h=render(slot,shape,frame,false,playing && cfg.mode==2 && cfg.effect==6);
     if(h) {
         int n=GetSystemMetrics(SM_CXSMICON);
         DrawIconEx(d.hDC,(d.rcItem.right-n)/2,(d.rcItem.bottom-n)/2,h,n,n,0,nullptr,DI_NORMAL);
-        if(playing) previewFrames[frame]=h;
+        if(cacheFrame) previewFrames[frame]=h;
         else DestroyIcon(h);
     }
 }

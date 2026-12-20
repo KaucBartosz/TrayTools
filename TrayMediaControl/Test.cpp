@@ -77,13 +77,21 @@ void appearanceTests() {
     rebuild();
     assert(!running);
     clear();
+    assert(movieData() && movieFrame(1000)==15 && movieFrame(219066)==movieFrames-1 && movieFrame(219067)==0);
+    for(int f:{0,60,movieFrames-1}) {
+        HICON icon=render(1,BadApple,f);
+        assert(icon && DestroyIcon(icon));
+    }
     DWORD gdi=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
     DWORD user=GetGuiResources(GetCurrentProcess(),GR_USEROBJECTS);
     for(unsigned i=0;i<ARRAYSIZE(effects);i++) {
         cfg.effect=i;
         rebuild();
         for(int j=0;j<frames*2;j++) draw(true);
-        for(auto icon:cache) assert(icon);
+        if(effects[i]==BadApple) {
+            assert(dynamicIcon && shapeFor(4,true)==BadApple);
+            for(auto icon:cache) assert(!icon);
+        } else for(auto icon:cache) assert(icon);
         proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
         assert(mediaKeys==3+int(i));
     }

@@ -25,7 +25,7 @@ try {
             Copy-Item "$SignedDirectory/$app.exe" "$dest/$app.exe" -Force
             continue
         }
-        Get-ChildItem "$app\*" -Include *.cpp,*.h,*.rc,*.ico,*.manifest,build.cmd | Copy-Item -Destination $dest
+        Get-ChildItem "$app\*" -Include *.cpp,*.h,*.rc,*.gray,*.ico,*.manifest,build.cmd | Copy-Item -Destination $dest
         if ($app -eq 'TrayAudio') { Copy-Item "$app\ikony" $dest -Recurse -Force }
         & "$dest\build.cmd"
         if ($LASTEXITCODE) { throw "Build failed for $app" }

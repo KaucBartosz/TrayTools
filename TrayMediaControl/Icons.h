@@ -95,7 +95,31 @@ bool pixel(int shape,int x,int y,int frame,bool live) {
     default:return false;
     }
 }
+// Source frames are 16x12 grayscale at 15 fps. Sample by elapsed time
+// so slower tray refresh rates skip frames without slowing the movie.
+constexpr int movieSize=16*12, movieFrames=3286;
+ULONGLONG movieStart;
+int movieFrame(ULONGLONG elapsed) {
+    return int(elapsed*15/1000%movieFrames);
+}
+const BYTE* movieData() {
+    HMODULE app=GetModuleHandleW(nullptr);
+    auto resource=FindResourceW(app,MAKEINTRESOURCEW(301),MAKEINTRESOURCEW(10));
+    if(!resource || SizeofResource(app,resource)!=movieSize*movieFrames) return nullptr;
+    return static_cast<const BYTE*>(LockResource(LoadResource(app,resource)));
+}
 HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false) {
+    if(shape==BadApple) {
+        static const BYTE* movie=movieData();
+        if(movie) {
+            auto pixels=movie+frame*movieSize;
+            return Tray::draw([=](int x,int y)->DWORD {
+                if(y<2 || y>=14) return 0;
+                return 0xff000000u | pixels[(y-2)*16+x]*0x010101u;
+            });
+        }
+        shape=Pause;
+    }
     if(shape==RainbowBunny) return Tray::draw([=](int x,int y){return bunnyPixel(x,y,frame);});
     if(shape>=ShadowApple && shape<=Butterfly)
         return Tray::draw([=](int x,int y){return shadowPixel(shape,x,y,frame);});
@@ -138,9 +162,11 @@ void draw(bool advance=false) {
     int shape=shapeFor(state,present),slot=slotFor(state,present);
     bool live=running && cfg.source && cfg.effect<=2 && Meter::read(cfg.bars,cfg.gain,cfg.source==2 && !cfg.effect);
     if(advance) phase=(phase+1)%frames;
+    bool dynamic=live || shape==BadApple;
+    int frame=shape==BadApple?(running?movieFrame(GetTickCount64()-movieStart):60):phase;
     auto& h=cache[phase];
-    if(!live && !h) h=render(slot,shape,phase,false,cfg.mode==2 && state==4 && cfg.effect==6);
-    auto icon=live?render(slot,shape,phase,true):h;
+    if(!dynamic && !h) h=render(slot,shape,phase,false,cfg.mode==2 && state==4 && cfg.effect==6);
+    auto icon=dynamic?render(slot,shape,frame,live):h;
     if(!icon) return;
     if(hidden) {
         KillTimer(Tray::hwnd,100);
@@ -161,11 +187,12 @@ void draw(bool advance=false) {
         Bridge::changed();
     } else Tray::show(icon,advance?Tray::data.szTip:tip);
     if(dynamicIcon) DestroyIcon(dynamicIcon);
-    dynamicIcon=live?icon:nullptr;
+    dynamicIcon=dynamic?icon:nullptr;
 }
 void rebuild() {
     clear();
     environment();
+    movieStart=GetTickCount64();
     hidden=!present && cfg.hide;
     running=present && state==4 && cfg.mode==2 && cfg.animate && motion && !Bridge::hidden;
     draw();
