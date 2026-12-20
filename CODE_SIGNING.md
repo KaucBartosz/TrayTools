@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Current status.** TrayTools v0.6.0 is unsigned. The project is preparing to apply to the SignPath Foundation. No acceptance, endorsement or signature is implied. A checksum can detect a changed download but does not authenticate its publisher.
+**Current status.** TrayTools v1.0.0 is unsigned. The project is preparing to apply to the SignPath Foundation. No acceptance, endorsement or signature is implied. A checksum can detect a changed download but does not authenticate its publisher.
 
 If accepted, releases signed under this program will carry the following attribution.
 

@@ -8,3 +8,5 @@
 108 ICON "ikony/08.ico"
 109 ICON "ikony/09.ico"
 110 ICON "ikony/10.ico"
+
+#include "Profile.rc"

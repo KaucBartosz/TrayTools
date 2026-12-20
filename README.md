@@ -20,7 +20,7 @@ See how to switch audio outputs, pause music, adjust volume, check network traff
 
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
-| [TrayAudio](#trayaudio) | Switch to this playback device | Choose visible devices and icons |
+| [TrayAudio](#trayaudio) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
 | [TrayMediaControl](#traymediacontrol) | Play or pause the current media session | Set the mouse wheel volume step |
 | [TrayProjector](#trayprojector) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](#traynetwork) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
@@ -45,13 +45,9 @@ For Windows 10 and 11 x64, [download the latest MSI](https://github.com/KaucBart
 
 ## TrayAudio
 
-TrayAudio discovers active playback devices on startup and updates the list when Windows reports changes. Each new device gets a tray icon. Click an icon to switch the default console and multimedia outputs. The communications role stays unchanged.
+[TrayAudio](TrayAudio/README.md) switches Windows playback outputs from the notification area. Click a device icon to use it, choose a single icon with a list, or cycle favorite outputs with **Quick switch**. Middle-click to mute and enable the mouse wheel to adjust volume on any output.
 
-- **Show devices in tray** lets you hide or show individual outputs. If all outputs are hidden or disconnected, a single TrayAudio icon keeps the menu accessible.
-- **Device icon** offers 11 previews, including headphones, speakers, a soundbar, and a monitor. The active output appears in mint green and other outputs in gray.
-- Device names come from Windows. TrayAudio remembers visibility and artwork by endpoint ID under `HKCU\Software\TrayTools\TrayAudio\Outputs`. Reinstalling a driver may give an output a new ID.
-
-The artwork is embedded in the executable. Switching uses the undocumented Windows IPolicyConfig interface, so compatibility can vary across Windows versions.
+Right-click **Profiles and favorites** to name devices, set activation volume and limits, or switch automatically when headphones connect. [See controls, priorities and setup examples](TrayAudio/README.md#first-use).
 
 ## TrayMediaControl
 
@@ -108,7 +104,7 @@ Each script writes the executable into its own project folder. Only the matching
 - `TrayMediaControl\test.cmd` checks volume steps, saved settings, and access to the current media session without changing volume.
 - `TrayProjector\test.cmd` checks display detection and requests validation of both layouts without applying them. A single-screen setup may reject both layouts.
 - `TrayNetwork\test.cmd` checks configuration, startup registration in a test key, connection quality, and Ultra Eco. Add `live` for real network probes.
-- `TrayAudio\test.cmd` checks all 11 icon designs and per-device settings using a temporary registry key without switching outputs.
+- `TrayAudio\test.cmd` checks icons, the profile editor, volume calculations, favorites, automatic selection and settings using a temporary registry key. It reads device levels without switching outputs or changing volume.
 - `TrayAudio\test-clicks.ps1` **changes the active audio output** during the test. It requires the original device IDs, the running utility, and the legacy test helper.
 
 
@@ -116,4 +112,4 @@ Each script writes the executable into its own project folder. Only the matching
 
 ## Code signing policy
 
-Version 0.6.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.
+Version 1.0.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.

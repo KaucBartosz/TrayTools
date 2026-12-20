@@ -7,6 +7,8 @@
 #include "../TrayStartup.h"
 #include "Icons.h"
 #include <propsys.h>
+#include <endpointvolume.h>
+#include "Tone.h"
 
 #include "../TrayBridge.h"
 namespace {
@@ -35,7 +37,7 @@ struct Policy : IUnknown {
 };
 
 namespace {
-bool selectOutput(LPCWSTR id) {
+bool selectOutput(LPCWSTR id,bool callsOnly,bool calls) {
     if (!devices) return false;
     IMMDevice* device = nullptr;
     if (FAILED(devices->GetDevice(id, &device))) return false;
@@ -49,8 +51,9 @@ bool selectOutput(LPCWSTR id) {
     IIDFromString(L"{F8679F50-850A-41CF-9C72-430F290290C8}", &iid);
     Policy* policy = nullptr;
     if (FAILED(CoCreateInstance(cls,nullptr,CLSCTX_INPROC_SERVER,iid,(void**)&policy))) return false;
-    bool ok = SUCCEEDED(policy->SetDefaultEndpoint(id, eConsole)) &&
-              SUCCEEDED(policy->SetDefaultEndpoint(id, eMultimedia));
+    bool ok = callsOnly || (SUCCEEDED(policy->SetDefaultEndpoint(id,eConsole)) &&
+                            SUCCEEDED(policy->SetDefaultEndpoint(id,eMultimedia)));
+    if (ok && (callsOnly || calls)) ok=SUCCEEDED(policy->SetDefaultEndpoint(id,eCommunications));
     policy->Release();
     return ok;
 }
@@ -73,7 +76,7 @@ public:
         return InterlockedDecrement(&refs);
     }
     HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow f, ERole r, LPCWSTR) override {
-        if (f == eRender && r == eMultimedia) PostMessageW(window,changed,0,0);
+        if (f == eRender && (r == eMultimedia || r == eCommunications)) PostMessageW(window,changed,0,0);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { PostMessageW(window,rescan,0,0); return S_OK; }
@@ -91,7 +94,14 @@ constexpr UINT firstStyle=10,firstOutput=100;
 constexpr DWORD visibleFlag=0x100;
 constexpr PROPERTYKEY friendlyName={{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
 
+#include "Profiles.h"
 struct Output {
+    Profile profile;
+    IAudioEndpointVolume* volume;
+    int level;
+    bool muted,calls,wasConnected;
+    wchar_t previous[512];
+    LPCWSTR name() const { return *profile.alias?profile.alias:label; }
     Output* next;
     LPWSTR id;
     wchar_t label[256];
@@ -102,7 +112,9 @@ struct Output {
 Output* outputs=nullptr;
 Output fallback{};
 
-bool menuOpen=false;
+bool menuOpen=false,initialized=false,volumePending=false;
+#include "ProfileDialog.h"
+#include "Controls.h"
 
 Output* find(UINT number) {
     for (auto p=outputs;p;p=p->next) if (p->icon.uID==number) return p;
@@ -119,10 +131,16 @@ void hide(Output& o) {
     if (o.installed) Shell_NotifyIconW(NIM_DELETE,&o.icon);
     o.installed=false;
 }
+HICON describe(Output& o,bool active,wchar_t (&tip)[128]) {
+    wchar_t volume[24]{};
+    if (o.id && o.level>=0) StringCchPrintfW(volume,24,L" | %d%%",o.level);
+    StringCchPrintfW(tip,128,L"%.76ls%ls%ls%ls%ls",o.name(),active?L" | Active":L"",
+                     volume,o.muted?L" | Muted":L"",o.calls?L" | Calls":L"");
+    return Artwork::get(o.style,active,o.muted,o.calls);
+}
 bool show(Output& o,bool active) {
-    auto h=Artwork::get(o.style,active);
     wchar_t tip[128];
-    StringCchPrintfW(tip,128,L"%ls%.115ls",active?L"Active • ":L"",o.label);
+    auto h=describe(o,active,tip);
     if (o.installed && o.icon.hIcon==h && !wcscmp(tip,o.icon.szTip)) return true;
     o.icon.hIcon=h;
     StringCchCopyW(o.icon.szTip,128,tip);
@@ -131,29 +149,32 @@ bool show(Output& o,bool active) {
     return o.installed;
 }
 
-wchar_t activeId[512]{};
-void refresh(HWND w) {
+void defaultId(ERole role,wchar_t (&id)[512]) {
     IMMDevice* device=nullptr;
     LPWSTR current=nullptr;
-    if (devices && SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,&device))) {
-        device->GetId(&current);
+    *id=0;
+    if (devices && SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,role,&device))) {
+        if (SUCCEEDED(device->GetId(&current))) lstrcpynW(id,current,512);
         device->Release();
+        CoTaskMemFree(current);
     }
-    lstrcpynW(activeId,current?current:L"",512);
-    Bridge::changed();
-    if(Bridge::hidden){
-        for(auto p=outputs;p;p=p->next) hide(*p);
-        hide(fallback);CoTaskMemFree(current);return;
-    }
+}
+void refresh(HWND w) {
+    wchar_t calls[512];
+    defaultId(eMultimedia,activeId);
+    defaultId(eCommunications,calls);
     bool any=false,retry=false;
     for (auto p=outputs;p;p=p->next) {
-        if (!p->connected || !p->visible) hide(*p);
-        else if (show(*p,current && !_wcsicmp(current,p->id))) any=true;
+        readLevel(*p);
+        p->calls=!_wcsicmp(calls,p->id);
+        bool active=!_wcsicmp(activeId,p->id);
+        if (Bridge::hidden || !(options.mode==Multiple?p->visible:active)) hide(*p);
+        else if (show(*p,active)) any=true;
         else retry=true;
     }
-    if (any) hide(fallback);
+    if (any || Bridge::hidden) hide(fallback);
     else if (!show(fallback,false)) retry=true;
-    CoTaskMemFree(current);
+    Bridge::changed();
     if (retry) SetTimer(w,1,3000,nullptr);
 }
 
@@ -190,7 +211,7 @@ void scan(HWND w) {
         SetTimer(w,1,3000,nullptr);
         return;
     }
-    for (auto p=outputs;p;p=p->next) p->connected=false;
+    for (auto p=outputs;p;p=p->next) { p->wasConnected=p->connected; p->connected=false; }
     for (UINT i=0;i<count;i++) {
         IMMDevice* device=nullptr;
         if (FAILED(list->Item(i,&device))) continue;
@@ -203,6 +224,7 @@ void scan(HWND w) {
             p=(Output*)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,sizeof(Output));
             if (!p) { CoTaskMemFree(id); device->Release(); continue; }
             p->id=id;
+            p->profile=loadProfile(id);
             p->next=outputs;
             outputs=p;
             p->style=1;
@@ -212,6 +234,7 @@ void scan(HWND w) {
         } else CoTaskMemFree(id);
         p->connected=true;
         description(device,*p,fresh);
+        attach(device,*p);
         device->Release();
         if (fresh) {
             DWORD saved=0,size=sizeof(saved);
@@ -223,11 +246,33 @@ void scan(HWND w) {
         }
     }
     list->Release();
+    if (w && initialized) {
+        auto old=byId(stableId);
+        auto target=automaticTarget(old);
+        if (target) {
+            bool restoring=target->wasConnected;
+            wchar_t prior[512];
+            lstrcpynW(prior,target->previous,512);
+            if (activate(w,*target,false,old && old->connected?old:nullptr) && restoring)
+                lstrcpynW(target->previous,prior,512);
+        } else {
+            wchar_t now[512];
+            defaultId(eMultimedia,now);
+            if (_wcsicmp(now,stableId)) {
+                if (auto manual=byId(now)) *manual->previous=0;
+                lstrcpynW(stableId,now,512);
+            }
+        }
+    } else if (w) {
+        defaultId(eMultimedia,stableId);
+        initialized=true;
+    }
     // Disconnected endpoints are reloaded from the per-user settings on return.
     for (auto link=&outputs;*link;) {
         auto p=*link;
         if (p->connected) { link=&p->next; continue; }
         hide(*p);
+        detach(*p);
         *link=p->next;
         CoTaskMemFree(p->id);
         HeapFree(GetProcessHeap(),0,p);
@@ -242,42 +287,84 @@ void save(HWND w,Output& o,unsigned style,bool visible) {
     o.style=style;
     o.visible=visible;
 }
-void menu(HWND w,Output& selected) {
-    if (menuOpen) return;
-    menuOpen=true;
-    POINT pt;
-    GetCursorPos(&pt);
-    HMENU m=CreatePopupMenu(),sub=CreatePopupMenu();
-    Artwork::Picker picker;
-    if (selected.id) {
-        AppendMenuW(m,MF_GRAYED,0,selected.label);
-        AppendMenuW(m,MF_POPUP,(UINT_PTR)picker.create(selected.style,firstStyle),L"Device icon");
-    }
+constexpr UINT firstSwitch=60101,firstProfile=120102;
+void addOutputs(HMENU menu,UINT base) {
     for (auto p=outputs;p;p=p->next) {
         wchar_t label[512]{};
         int n=0;
-        for (auto c:p->label) {
-            if (!c) break;
-            if (c==L'&') label[n++]=c;
-            label[n++]=c;
+        for (auto c=p->name();*c;c++) {
+            if (*c==L'&') label[n++]=*c;
+            label[n++]=*c;
         }
-        AppendMenuW(sub,p->visible?MF_CHECKED:0,firstOutput+p->icon.uID,label);
+        bool checked=base==firstOutput?p->visible:base==firstProfile?p->profile.favorite:!_wcsicmp(activeId,p->id);
+        AppendMenuW(menu,checked?MF_CHECKED:0,base+p->icon.uID,label);
     }
-    if (!outputs) AppendMenuW(sub,MF_GRAYED,0,L"No playback devices connected");
-    AppendMenuW(m,MF_POPUP,(UINT_PTR)sub,L"Show devices in tray");
-    AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+    if (!outputs) AppendMenuW(menu,MF_GRAYED,0,L"No playback devices connected");
+}
+void menu(HWND w,Output& selected,bool switchOnly=false) {
+    if (menuOpen) return;
+    menuOpen=true;
+    Wheel::stop();
+    POINT pt;
+    GetCursorPos(&pt);
+    HMENU m=CreatePopupMenu();
+    Artwork::Picker picker;
     TrayStartup startup(L"TrayAudio");
-    startup.append(m,2);
-    AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,0,1,L"Exit");
+    if (switchOnly) addOutputs(m,firstSwitch);
+    else {
+        if (selected.id) {
+            AppendMenuW(m,MF_GRAYED,0,selected.name());
+            AppendMenuW(m,0,30,L"Device profile and name...");
+            AppendMenuW(m,MF_POPUP,(UINT_PTR)picker.create(selected.style,firstStyle),L"Device icon");
+            AppendMenuW(m,selected.muted?MF_CHECKED:0,31,L"Mute\tMiddle click");
+            AppendMenuW(m,selected.calls?MF_CHECKED:0,32,L"Use for communications\tShift + click");
+            AppendMenuW(m,0,33,L"Test sound\tCtrl + click");
+            AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+        }
+        auto submenu=[&](LPCWSTR title,UINT base) {
+            auto sub=CreatePopupMenu();
+            addOutputs(sub,base);
+            AppendMenuW(m,MF_POPUP,(UINT_PTR)sub,title);
+        };
+        submenu(L"Switch output",firstSwitch);
+        submenu(L"Profiles and favorites",firstProfile);
+        HMENU mode=CreatePopupMenu();
+        AppendMenuW(mode,0,40,L"Multiple icons");
+        AppendMenuW(mode,0,41,L"Single icon - choose from list");
+        AppendMenuW(mode,0,42,L"Quick switch - cycle favorites");
+        CheckMenuRadioItem(mode,40,42,40+options.mode,MF_BYCOMMAND);
+        AppendMenuW(m,MF_POPUP,(UINT_PTR)mode,L"Tray mode");
+        if (options.mode==Multiple) submenu(L"Show devices in tray",firstOutput);
+        AppendMenuW(m,options.wheel?MF_CHECKED:0,43,L"Adjust volume with the mouse wheel");
+        AppendMenuW(m,options.restore?MF_CHECKED:0,44,L"Restore previous output on disconnect");
+        AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+        startup.append(m,2);
+        AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+        AppendMenuW(m,0,1,L"Exit");
+    }
     SetForegroundWindow(w);
     UINT choice=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,w,nullptr);
     DestroyMenu(m);
     if (choice==2) startup.toggle(w);
-    if (choice>=firstOutput) {
-        auto p=find(choice-firstOutput);
-        if (p && p->id) save(w,*p,p->style,!p->visible);
-    } else if (selected.id && choice>=firstStyle && choice<firstStyle+Artwork::count)
+    else if (choice==30 || choice>=firstProfile) {
+        auto p=choice==30?&selected:find(choice-firstProfile);
+        if (p && DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(200),w,editProfile,(LPARAM)p)==-1)
+            warn(w,L"Could not open the profile editor.");
+    } else if (choice>=firstSwitch) {
+        if (auto p=find(choice-firstSwitch)) activate(w,*p);
+    } else if (choice>=firstOutput) {
+        if (auto p=find(choice-firstOutput)) save(w,*p,p->style,!p->visible);
+    } else if (choice>=40 && choice<=44) {
+        auto next=options;
+        if (choice==43) next.wheel=!next.wheel;
+        else if (choice==44) next.restore=!next.restore;
+        else next.mode=choice-40;
+        if (writeSetting(w,L"Options1",next)) options=next;
+    } else if (choice==31) {
+        if (!adjust(selected,0)) warn(w,L"Could not toggle mute.");
+    } else if (choice==32) activate(w,selected,true);
+    else if (choice==33) Tone::start(w,selected.id);
+    else if (selected.id && choice>=firstStyle && choice<firstStyle+Artwork::count)
         save(w,selected,choice-firstStyle,selected.visible);
     menuOpen=false;
     refresh(w);
@@ -318,8 +405,9 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         [&](const TrayActions::Request& req){
             for(auto p=outputs;p;p=p->next) if(!_wcsicmp(p->id,req.endpoint)){
             bool active=!_wcsicmp(activeId,p->id);
-            wchar_t tip[128];StringCchPrintfW(tip,128,L"%ls • %.100ls",active?L"Active":L"Available",p->label);
-            return Bridge::respond((HWND)wp,Artwork::get(p->style,active),tip);
+            wchar_t tip[128];
+            auto icon=describe(*p,active,tip);
+            return Bridge::respond((HWND)wp,icon,tip);
         }
         return false;
         },[](int){return false;},response)) return response;
@@ -329,7 +417,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         using namespace TrayActions;
         for(auto p=outputs;p;p=p->next) if(p->connected && !_wcsicmp(p->id,req->endpoint)){
             if(req->probe) return tag;
-            return selectOutput(p->id)?tag:0;
+            return !menuOpen && activate(w,*p)?tag:0;
         }
         return 0;
     }
@@ -347,6 +435,9 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         setup(fallback,w,0);
         fallback.style=1;
         StringCchCopyW(fallback.label,256,L"TrayAudio • Select playback devices");
+        levels.window=w;
+        Options saved{};
+        if (readSetting(L"Options1",saved) && saved.mode<=Quick) options=saved;
         connectAudio(w);
         scan(w);
         refresh(w);
@@ -356,6 +447,8 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         SetTimer(w,1,250,nullptr);
         return 0;
     case WM_TIMER:
+        if (wp==2) { Wheel::hover(find(Wheel::icon)); return 0; }
+        if (wp==3) { KillTimer(w,3); volumePending=false; refresh(w); return 0; }
         if (menuOpen) return 0;
         KillTimer(w,1);
         connectAudio(w);
@@ -364,25 +457,45 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case changed:
         refresh(w);
+        // Wait for corresponding connection notifications before committing history.
+        SetTimer(w,1,350,nullptr);
         return 0;
+    case levelChanged:
+        if (!volumePending) volumePending=SetTimer(w,3,40,nullptr)!=0;
+        return 0;
+    case Tone::failed:
+        warn(w,L"Could not play the test tone on this output.");
+        return 0;
+    case scroll: {
+        auto p=find(UINT(wp));
+        if (!p || !p->installed || menuOpen || !options.wheel || wp!=Wheel::icon) return 0;
+        Wheel::rest+=int(lp);
+        int steps=Wheel::rest/WHEEL_DELTA;
+        Wheel::rest%=WHEEL_DELTA;
+        if (steps && !adjust(*p,steps)) warn(w,L"Could not change volume.");
+        return 0;
+    }
     case tray: {
-        auto p=find((UINT)wp);
+        auto p=find(UINT(wp));
         if (!p || !p->installed || menuOpen) return 0;
-        if (lp==WM_RBUTTONUP || (!p->id && lp==WM_LBUTTONUP)) menu(w,*p);
-        else if (lp==WM_LBUTTONUP) {
-            if (!selectOutput(p->id)) {
-                auto notice=p->icon;
-                notice.uFlags=NIF_INFO;
-                notice.dwInfoFlags=NIIF_WARNING;
-                wcscpy_s(notice.szInfoTitle,L"Could not switch audio output");
-                StringCchPrintfW(notice.szInfo,ARRAYSIZE(notice.szInfo),L"Check the connection to %.220ls.",p->label);
-                Shell_NotifyIconW(NIM_MODIFY,&notice);
-            }
-            refresh(w);
+        if (lp==WM_MOUSEMOVE) Wheel::hover(p);
+        else if (lp==WM_RBUTTONUP || (!p->id && lp==WM_LBUTTONUP)) menu(w,*p);
+        else if (p->id && lp==WM_MBUTTONUP) {
+            if (!adjust(*p,0)) warn(w,L"Could not toggle mute.");
+        } else if (p->id && lp==WM_LBUTTONUP) {
+            if (GetAsyncKeyState(VK_CONTROL)<0) Tone::start(w,p->id);
+            else if (GetAsyncKeyState(VK_SHIFT)<0) activate(w,*p,true);
+            else if (options.mode==Multiple) activate(w,*p);
+            else if (auto next=options.mode==Quick?nextFavorite(p):nullptr) activate(w,*next);
+            else menu(w,*p,true);
         }
         return 0;
     }
+    case WM_CLOSE:
+        if (menuOpen) { EndMenu(); return 0; }
+        break;
     case WM_DESTROY:
+        Wheel::stop();
         if (devices) {
             devices->UnregisterEndpointNotificationCallback(listener);
             devices->Release();
@@ -393,6 +506,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             auto p=outputs;
             outputs=p->next;
             hide(*p);
+            detach(*p);
             CoTaskMemFree(p->id);
             HeapFree(GetProcessHeap(),0,p);
         }
@@ -405,8 +519,6 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int) {
-    // The tray thread has no text input controls.
-    ImmDisableIME(0);
     HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\TrayTools.TrayAudio");
     if (!mutex || GetLastError()==ERROR_ALREADY_EXISTS) return 0;
     if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 1;

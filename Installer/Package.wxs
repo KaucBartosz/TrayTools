@@ -1,6 +1,6 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="TrayTools" Manufacturer="TrayTools" Version="0.6.0" Language="1045" Codepage="1250"
-           ProductCode="5FB296ED-379C-43B8-AE83-34FCE10088D6" Scope="perUser" UpgradeCode="189ADBE8-85FC-4D77-8F59-BF556AED5DC5">
+  <Package Name="TrayTools" Manufacturer="TrayTools" Version="1.0.0" Language="1045" Codepage="1250"
+           ProductCode="DF753CED-88E9-455E-BDED-08D5B296FFC2" Scope="perUser" UpgradeCode="189ADBE8-85FC-4D77-8F59-BF556AED5DC5">
     <MajorUpgrade DowngradeErrorMessage="Nowsza wersja TrayTools jest już zainstalowana."/>
     <MediaTemplate EmbedCab="yes"/>
     <Icon Id="TrayTools.ico" SourceFile="TrayToolsManager\TrayTools.ico"/>
