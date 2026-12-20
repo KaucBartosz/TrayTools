@@ -10,6 +10,8 @@ Right-click the tray icon and choose **Appearance**. To try a moving waveform, s
 
 The seven themes are Classic, Studio, Equalizer, Neon, Minimal, Vinyl and Recorder. Classic keeps the original green Play and blue Pause icons. Existing volume and startup settings carry over.
 
+![All seven themes with enlarged icons for paused and playing media side by side](docs/themes.gif)
+
 ## First use
 
 Start a song or video in your usual player. Look near the clock or open the tray overflow. The icon shows **what the next click will do**. While music is playing, click the blue bars to pause. Click the green triangle to resume.
@@ -42,9 +44,15 @@ Clicking always toggles play/pause, even with a square icon. Breathing varies th
 - Pick from 22 built-in shapes for each row. **File...** loads a PNG or ICO by path. Keep the file in place. **Tint** uses the selected color and preserves transparency. Missing files fall back to built-in icons.
 - Click a color swatch or type six hexadecimal digits. **Link colors** applies the Play color to Pause. Choose one of eight palettes, automatic contrast for the Windows taskbar theme, or the Windows accent.
 
+Try **Circle play** and **Circle pause**, then choose the **Sunset** palette. Leave **Link colors** off to change each color independently.
+
+![Appearance walkthrough showing the two circle icons, the Sunset palette and separate Play and Pause color edits](docs/appearance.gif)
+
 ## Animation and audio
 
 Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl or Breathing. **Decorative** plays a repeating animation without reading audio.
+
+![Enlarged previews of all seven decorative animations at 10 fps, each shown in a different color](docs/effects.gif)
 
 - **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview inside the dialog simulates playback.
 - Equalizer, Audio waveform and Sound waves can use **Audio level**. **Frequency bands** measures separate frequencies for the equalizer and uses the level for the other two. Sensitivity controls the response. The equalizer supports 3, 5 or 7 bars. Rounded tips require 3 or 5 bars.
