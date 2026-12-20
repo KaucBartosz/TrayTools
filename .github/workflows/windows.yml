@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [master]
+    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       sign:
@@ -113,3 +114,29 @@ jobs:
           name: verified-release
           path: signed/
           if-no-files-found: error
+
+  release:
+    needs: windows
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'KaucBartosz/TrayTools'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the tested MSI and SHA-256 checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          notes="$GITHUB_WORKSPACE/.github/releases/$GITHUB_REF_NAME.md"
+          test -s "$notes"
+          gh run download "$GITHUB_RUN_ID" -n unsigned-installer -D dist
+          cd dist
+          msi="TrayTools-$version-x64.msi"
+          sha256sum "$msi" > "$msi.sha256"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "TrayTools $version" --notes-file "$notes" "$msi" "$msi.sha256"

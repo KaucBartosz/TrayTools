@@ -1,5 +1,6 @@
 #pragma once
 #include <commdlg.h>
+#include <initializer_list>
 #include "Icons.h"
 
 namespace Look {
@@ -17,6 +18,17 @@ constexpr int gains[]={10,25,50,75,100};
 void add(int id,LPCWSTR text) { SendDlgItemMessageW(dialog,id,CB_ADDSTRING,0,(LPARAM)text); }
 void select(int id,int item) { SendDlgItemMessageW(dialog,id,CB_SETCURSEL,item,0); }
 void enable(int id,bool on) { EnableWindow(GetDlgItem(dialog,id),on); }
+void fillEffect() {
+    bool editable=effects[cfg.effect]!=RainbowBunny;
+    auto p=effectColors();
+    for(int id:{53,54,63,64,86,91,92}) enable(id,editable);
+    CheckDlgButton(dialog,86,editable && p.transparent);
+    for(int i=0;i<2;i++) {
+        wchar_t hex[9]{};
+        if(editable) StringCchPrintfW(hex,9,L"#%06lX",i?p.bg:p.fg);
+        SetDlgItemTextW(dialog,53+i,hex);
+    }
+}
 void fill(int themeIndex=-1) {
     filling=true;
     cfg.themeId=themeIndex<0?int(ARRAYSIZE(themes)):themeIndex;
@@ -41,6 +53,8 @@ void fill(int themeIndex=-1) {
         enable(50+i,!cfg.color && !(i==1 && cfg.linked));
         enable(60+i,!cfg.color && !(i==1 && cfg.linked));
     }
+    environment();
+    fillEffect();
     bool audio=cfg.effect<=2;
     enable(15,audio); enable(18,audio && cfg.source);
     enable(17,!cfg.effect); enable(84,!cfg.effect && cfg.bars<7);
@@ -56,7 +70,19 @@ bool parse(LPCWSTR s,DWORD& rgb) {
 bool readHex(int i) {
     wchar_t text[10]{};
     GetDlgItemTextW(dialog,50+i,text,10);
-    return parse(text,cfg.rgb[i]);
+    if(i<3) return parse(text,cfg.rgb[i]);
+    auto p=effectColors();
+    DWORD value;
+    if(!parse(text,value)) return false;
+    DWORD& target=i==3?p.fg:p.bg;
+    if(value!=target) {
+        target=value;
+        p.custom=1;
+        if(i==4) p.transparent=0;
+        cfg.paint[cfg.effect]=p;
+        CheckDlgButton(dialog,86,p.transparent);
+    }
+    return true;
 }
 DWORD reverseRGB(DWORD rgb) { return RGB(GetBValue(rgb),GetGValue(rgb),GetRValue(rgb)); }
 bool browse(int i) {
@@ -77,7 +103,10 @@ void paint(DRAWITEMSTRUCT& d) {
     int id=d.CtlID;
     bool swatch=id<70,playing=id==73;
     int slot=playing?slotFor(4,true):id%10;
-    auto brush=CreateSolidBrush(swatch?reverseRGB(color(slot)):0x302820);
+    auto p=effectColors();
+    DWORD rgb=id==63?p.fg:id==64?p.bg:swatch?color(slot):0;
+    auto brush=CreateSolidBrush(!swatch?0x302820:id>=63 && effects[cfg.effect]==RainbowBunny?
+        GetSysColor(COLOR_BTNFACE):reverseRGB(rgb));
     FillRect(d.hDC,&d.rcItem,brush);
     DeleteObject(brush);
     if(swatch) {
@@ -90,7 +119,7 @@ void paint(DRAWITEMSTRUCT& d) {
     bool cacheFrame=playing && shape!=BadApple;
     if(shape==BadApple) frame=cfg.animate && motion?movieFrame(GetTickCount64()-movieStart):60;
     HICON h=cacheFrame?previewFrames[frame]:nullptr;
-    if(!h) h=render(slot,shape,frame,false,playing && cfg.mode==2 && cfg.effect==6);
+    if(!h) h=render(slot,shape,frame,false,playing && cfg.mode==2 && cfg.effect==6,playing && cfg.mode==2);
     if(h) {
         int n=GetSystemMetrics(SM_CXSMICON);
         DrawIconEx(d.hDC,(d.rcItem.right-n)/2,(d.rcItem.bottom-n)/2,h,n,n,0,nullptr,DI_NORMAL);
@@ -103,7 +132,7 @@ void update() {
     rebuild();
     KillTimer(dialog,1);
     if(cfg.mode==2 && cfg.animate && motion) SetTimer(dialog,1,1000/cfg.fps,nullptr);
-    for(int id=60;id<=73;id++) if(id<=62 || id>=70) InvalidateRect(GetDlgItem(dialog,id),nullptr,FALSE);
+    for(int id=60;id<=73;id++) if(id<=64 || id>=70) InvalidateRect(GetDlgItem(dialog,id),nullptr,FALSE);
 }
 INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
     if(msg==WM_INITDIALOG) {
@@ -124,6 +153,7 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
             for(auto s:shapes) add(20+i,s);
             SendDlgItemMessageW(h,50+i,EM_SETLIMITTEXT,7,0);
         }
+        for(int id:{53,54}) SendDlgItemMessageW(h,id,EM_SETLIMITTEXT,7,0);
         fill(cfg.themeId); update(); return TRUE;
     }
     if(msg==WM_DESTROY) { clearPreview(); return TRUE; }
@@ -134,7 +164,7 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
     int id=LOWORD(w),event=HIWORD(w),i=id%10;
     if(id==IDCANCEL) { EndDialog(h,id); return TRUE; }
     if(id==IDOK) {
-        for(int j=0;j<3;j++) if(IsWindowEnabled(GetDlgItem(h,50+j)) && !readHex(j)) {
+        for(int j=0;j<5;j++) if(IsWindowEnabled(GetDlgItem(h,50+j)) && !readHex(j)) {
             MessageBoxW(h,L"Enter six hexadecimal digits, e.g. #39CC99.",L"Appearance",MB_ICONWARNING);
             SetFocus(GetDlgItem(h,50+j)); return TRUE;
         }
@@ -143,8 +173,14 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
         return TRUE;
     }
     int themeIndex=-1;
-    if(id>=50 && id<=52 && event==EN_CHANGE) {
+    if(id>=50 && id<=54 && event==EN_CHANGE) {
         if(readHex(i)) {
+            if(i>=3) {
+                cfg.mode=2;
+                select(11,2);
+                update();
+                return TRUE;
+            }
             cfg.themeId=ARRAYSIZE(themes);
             select(10,cfg.themeId); select(12,ARRAYSIZE(palettes));
             if(!i && cfg.linked) {
@@ -152,6 +188,7 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
                 wchar_t hex[9]; StringCchPrintfW(hex,9,L"#%06lX",cfg.rgb[0]);
                 SetDlgItemTextW(h,51,hex); filling=false;
             }
+            filling=true; fillEffect(); filling=false;
             update();
         }
         return TRUE;
@@ -177,13 +214,29 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
         if(id==90) { cfg=Settings{}; themeIndex=0; }
         else if(id>=30 && id<=32) { if(!browse(i)) return TRUE; }
         else if(id>=40 && id<=42) cfg.tint[i]=IsDlgButtonChecked(h,id);
-        else if(id>=60 && id<=62) {
+        else if(id==91 || id==92 || id==86) {
+            auto p=effectColors();
+            p.custom=1;
+            if(id==91) { DWORD tmp=p.fg; p.fg=p.bg; p.bg=tmp; }
+            if(id==92) p=EffectColors{};
+            if(id==86) p.transparent=IsDlgButtonChecked(h,86);
+            cfg.paint[cfg.effect]=p;
+            cfg.mode=2;
+        } else if(id>=60 && id<=64) {
             static COLORREF custom[16]{};
             CHOOSECOLORW c{};
             c.lStructSize=sizeof(c); c.hwndOwner=h; c.lpCustColors=custom;
-            c.rgbResult=reverseRGB(cfg.rgb[i]); c.Flags=CC_FULLOPEN|CC_RGBINIT;
+            auto p=effectColors();
+            c.rgbResult=reverseRGB(i==3?p.fg:i==4?p.bg:cfg.rgb[i]); c.Flags=CC_FULLOPEN|CC_RGBINIT;
             if(!ChooseColorW(&c)) return TRUE;
-            cfg.rgb[i]=reverseRGB(c.rgbResult);
+            if(i<3) cfg.rgb[i]=reverseRGB(c.rgbResult);
+            else {
+                if(i==3) p.fg=reverseRGB(c.rgbResult);
+                else { p.bg=reverseRGB(c.rgbResult); p.transparent=0; }
+                p.custom=1;
+                cfg.paint[cfg.effect]=p;
+                cfg.mode=2;
+            }
         } else if(id>=80 && id<=85) {
             int* flags[]={&cfg.linked,&cfg.idle,&cfg.hide,&cfg.animate,&cfg.rounded,&cfg.details};
             *flags[i]=IsDlgButtonChecked(h,id);

@@ -22,13 +22,20 @@ constexpr Palette palettes[]={
     {L"Default",0x39cc99,0x54b8ff},{L"Spotify",0x1db954,0xffffff},{L"Neon",0x00e5ff,0xff2daa},
     {L"Sunset",0xff9f43,0xa855f7},{L"Traffic",0x4ade80,0xf87171},{L"Monochrome",0xffffff,0xffffff},
     {L"Nord",0x88c0d0,0xb48ead},{L"Gold",0xffd166,0xe5e7eb}};
+struct EffectColors {
+    DWORD fg=0,bg=0;
+    int transparent=0,custom=0;
+};
 struct Settings {
     int version=1,themeId=0,shape[3]={Play,Pause,Note};
     DWORD rgb[3]={0x39cc99,0x54b8ff,0x808080};
     int tint[3]{},mode=0,effect=0,source=0,fps=10,bars=5,gain=50,color=0;
     int linked=0,rounded=0,animate=1,idle=0,hide=0,details=1;
     wchar_t file[3][MAX_PATH]{};
+    EffectColors paint[ARRAYSIZE(effects)]{};
     bool valid() const {
+        for(auto p:paint)
+            if(p.fg>0xffffff || p.bg>0xffffff || unsigned(p.transparent|p.custom)>1) return false;
         for(int i=0;i<3;i++)
             if(unsigned(shape[i])>Custom || rgb[i]>0xffffff || file[i][MAX_PATH-1] || unsigned(tint[i])>1) return false;
         return version==1 && unsigned(themeId)<=ARRAYSIZE(themes) && unsigned(mode)<3 && unsigned(effect)<ARRAYSIZE(effects) &&
@@ -41,7 +48,7 @@ void load() {
     Settings s;
     DWORD size=sizeof(s);
     if (!RegGetValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",RRF_RT_REG_BINARY,nullptr,&s,&size)
-        && size==sizeof(s) && s.valid()) cfg=s;
+        && (size==sizeof(s) || size==offsetof(Settings,paint)) && s.valid()) cfg=s;
 }
 bool save() {
     return cfg.valid() && !RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,sizeof(cfg));
@@ -59,6 +66,7 @@ void theme(int n) {
     case 6: s.shape[0]=Stop; s.effect=4; s.rgb[0]=0xb6bfcd; s.rgb[1]=0xff4747; break;
     }
     s.themeId=n; s.details=cfg.details; s.hide=cfg.hide;
+    for(unsigned i=0;i<ARRAYSIZE(effects);i++) s.paint[i]=cfg.paint[i];
     cfg=s;
 }
 DWORD systemColor;
@@ -77,8 +85,14 @@ void environment() {
 DWORD color(int slot) {
     return cfg.color?systemColor:cfg.rgb[cfg.linked && slot==1?0:slot];
 }
+EffectColors effectColors() {
+    auto p=cfg.paint[cfg.effect];
+    if(p.custom) return p;
+    if(effects[cfg.effect]>=ShadowApple) return {0xffffff,0,0,0};
+    return {color(1),0,1,0};
+}
 // Windows Imaging Component decodes both PNG and ICO into premultiplied BGRA.
-HICON imported(LPCWSTR path,int n,bool tint,DWORD rgb,int brightness) {
+HICON imported(LPCWSTR path,int n,bool tint,DWORD rgb,int brightness,DWORD background=0) {
     using namespace Volume;
     Ref<IWICImagingFactory> factory;
     Ref<IWICBitmapDecoder> decoder;
@@ -100,6 +114,11 @@ HICON imported(LPCWSTR path,int n,bool tint,DWORD rgb,int brightness) {
     if (bmp && mask && SUCCEEDED(convert->CopyPixels(nullptr,4*n,4*n*n,bits))) {
         for(int i=0;i<4*n*n;i+=4) for(int j=0;j<3;j++)
             bits[i+j]=(tint?((rgb>>(8*j))&255)*bits[i+3]/255:bits[i+j])*brightness/100;
+        if(background) for(int i=0;i<4*n*n;i+=4) {
+            for(int j=0;j<3;j++)
+                bits[i+j]+=((background>>(8*j))&255)*(255-bits[i+3])/255;
+            bits[i+3]=255;
+        }
         ICONINFO ii{TRUE,0,0,mask,bmp};
         icon=CreateIconIndirect(&ii);
     }

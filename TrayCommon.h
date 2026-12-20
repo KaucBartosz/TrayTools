@@ -11,7 +11,7 @@ constexpr UINT callback=WM_APP+1;
 UINT created=RegisterWindowMessageW(L"TaskbarCreated");
 bool added;
 
-template<class Pixel> HICON draw(Pixel pixel) {
+template<class Pixel> HICON draw(Pixel pixel,bool premultiplied=false) {
     int n=GetSystemMetrics(SM_CXSMICON);
     BITMAPINFO info{};
     info.bmiHeader={sizeof(BITMAPINFOHEADER),n,-n,1,32,BI_RGB,0,0,0,0,0};
@@ -21,7 +21,7 @@ template<class Pixel> HICON draw(Pixel pixel) {
     if (!bmp || !mask) { DeleteObject(bmp); DeleteObject(mask); return nullptr; }
     for (int y=0;y<n;y++) for (int x=0;x<n;x++) {
         DWORD rgb=pixel(16*x/n,16*y/n);
-        p[y*n+x]=rgb?0xff000000|rgb:0;
+        p[y*n+x]=premultiplied?rgb:(rgb?0xff000000|rgb:0);
     }
     ICONINFO ii{TRUE,0,0,mask,bmp};
     auto h=CreateIconIndirect(&ii);

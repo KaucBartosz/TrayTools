@@ -108,31 +108,42 @@ const BYTE* movieData() {
     if(!resource || SizeofResource(app,resource)!=movieSize*movieFrames) return nullptr;
     return static_cast<const BYTE*>(LockResource(LoadResource(app,resource)));
 }
-HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false) {
+DWORD blend(EffectColors p,unsigned level) {
+    DWORD result=(p.transparent?level:255u)<<24;
+    for(int shift=0;shift<24;shift+=8) {
+        unsigned a=(p.fg>>shift)&255,b=p.transparent?0:(p.bg>>shift)&255;
+        result|=((a*level+b*(255-level)+127)/255)<<shift;
+    }
+    return result;
+}
+HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,bool animated=false) {
+    auto p=effectColors();
+    DWORD background=p.transparent?0:0xff000000u|p.bg;
     if(shape==BadApple) {
         static const BYTE* movie=movieData();
         if(movie) {
             auto pixels=movie+frame*movieSize;
             return Tray::draw([=](int x,int y)->DWORD {
                 if(y<2 || y>=14) return 0;
-                return 0xff000000u | pixels[(y-2)*16+x]*0x010101u;
-            });
+                return blend(p,pixels[(y-2)*16+x]);
+            },true);
         }
         shape=Pause;
     }
     if(shape==RainbowBunny) return Tray::draw([=](int x,int y){return bunnyPixel(x,y,frame);});
     if(shape>=ShadowApple && shape<=Butterfly)
-        return Tray::draw([=](int x,int y){return shadowPixel(shape,x,y,frame);});
-    DWORD rgb=color(slot);
+        return Tray::draw([=](int x,int y){return shadowPixel(shape,x,y,frame)==0xffffffffu?(0xff000000u|p.fg):background;});
+    if(!animated) background=0;
+    DWORD rgb=animated?p.fg:color(slot);
     int brightness=breathe?int(70+30*cos(frame*6.2831853/frames)):100;
     if(shape==Custom) {
-        auto icon=imported(cfg.file[slot],GetSystemMetrics(SM_CXSMICON),cfg.tint[slot],rgb,brightness);
+        auto icon=imported(cfg.file[slot],GetSystemMetrics(SM_CXSMICON),cfg.tint[slot] || (animated && p.custom),rgb,brightness,background);
         if(icon) return icon;
         shape=slot==0?Play:slot==1?Pause:Note;
     }
     DWORD ink=0xff000000;
     for(int i=0;i<24;i+=8) ink|=(((rgb>>i)&255)*brightness/100)<<i;
-    return Tray::draw([=](int x,int y){return pixel(shape,x,y,frame,live)?ink:0u;});
+    return Tray::draw([=](int x,int y){return pixel(shape,x,y,frame,live)?ink:background;});
 }
 int slotFor(int status,bool present) {
     if(!present) return cfg.idle?2:0;
@@ -165,8 +176,8 @@ void draw(bool advance=false) {
     bool dynamic=live || shape==BadApple;
     int frame=shape==BadApple?(running?movieFrame(GetTickCount64()-movieStart):60):phase;
     auto& h=cache[phase];
-    if(!dynamic && !h) h=render(slot,shape,phase,false,cfg.mode==2 && state==4 && cfg.effect==6);
-    auto icon=dynamic?render(slot,shape,frame,live):h;
+    if(!dynamic && !h) h=render(slot,shape,phase,false,cfg.mode==2 && state==4 && cfg.effect==6,present && cfg.mode==2 && state==4);
+    auto icon=dynamic?render(slot,shape,frame,live,false,true):h;
     if(!icon) return;
     if(hidden) {
         KillTimer(Tray::hwnd,100);

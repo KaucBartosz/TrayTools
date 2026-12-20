@@ -4,6 +4,12 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## New in 1.4.0
+
+Open **Appearance**, select an animation and click the **Foreground** and **Background** swatches or enter six-digit hex colors. Picking a background makes it opaque. Check **Transparent background** to show the taskbar behind the animation. **Swap colors** exchanges the two colors. **Reset colors** restores the selected effect's original palette. **Reset defaults** clears all custom palettes.
+
+Click **OK** to save. Each animation remembers its colors across theme changes and restarts. Rainbow Bunny keeps its own colors. Bad Apple!! maps the original shades of gray to the chosen colors. With transparency enabled, brighter pixels are more opaque.
+
 ## New in 1.3.0
 
 Choose **Appearance → Animated → Bad Apple!!** to play the full 3-minute 39-second video loop in the tray. Select **15 fps** to see every embedded frame.

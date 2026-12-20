@@ -2,7 +2,7 @@
 
 [TrayTools](../README.md) · [Latest release](https://github.com/KaucBartosz/TrayTools/releases/latest)
 
-Open **TrayTools-1.0.1-x64.msi**, select any of the six tools and choose **Zastosuj**. The Polish installer includes TrayTools Manager with every selection. It installs under `%LOCALAPPDATA%\Programs\TrayTools` for the current user. Close running tools before changing the installation.
+Open **TrayTools-1.4.0-x64.msi**, select any of the six tools and choose **Zastosuj**. The Polish installer includes TrayTools Manager with every selection. It installs under `%LOCALAPPDATA%\Programs\TrayTools` for the current user. Close running tools before changing the installation.
 
 Open **TrayTools Manager** from Start. On Polish Windows the controls are **Uruchom** and **Uruchom z Windows**. Other languages use English. The manager does not stay resident. The individual EXEs also work without installation.
 
@@ -28,4 +28,4 @@ The logo source is [TrayTools.svg](../TrayToolsManager/TrayTools.svg). To regene
 
 [Code signing policy](../CODE_SIGNING.md) · [Privacy policy](../PRIVACY.md) · [SignPath setup](SignPath.md)
 
-The public 1.0.1 installer is unsigned. TrayNetwork sends ICMP probes to Cloudflare and, on failure, Google by default when running. Deselect it to skip installation or disable **Monitor ping** in its menu.
+The public 1.4.0 installer is unsigned. TrayNetwork sends ICMP probes to Cloudflare and, on failure, Google by default when running. Deselect it to skip installation or disable **Monitor ping** in its menu.
