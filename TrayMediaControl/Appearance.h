@@ -5,13 +5,34 @@
 
 namespace Look {
 enum Shape { Play,Pause,Stop,Outline,OutlinePause,Circle,CirclePause,Double,Note,Notes,
-             Bars,Flat,Wave,Sine,Pulse,Speaker,Loud,Small,Square,Record,Disc,Vinyl,Custom,RainbowBunny,ShadowApple,Pirouette,ShadowEye,Butterfly,BadApple };
+             Bars,Flat,Wave,Sine,Pulse,Speaker,Loud,Small,Square,Record,Disc,Vinyl,Custom,RainbowBunny,ShadowApple,Pirouette,ShadowEye,Butterfly,BadApple,
+             Zombie,Snow,SantaSleigh,Fire,CustomFire,Fireworks,
+             Ghost,PixelCat,Lightning,Rain,Heartbeat,Portal,Pumpkin,Rocket,Jellyfish,DigitalRain,
+    Subwoofer,DiscoBall,ElectricOrb,RainbowSpectrum,Headphones,
+    AudioVortex,BassExplosion,DNA,LiquidAudio,Boombox,
+    Saturn,Volcano,AudioBubbles,Piano,Starfield,
+    DancingSkeleton,DancingRobot,DJFrog,DancingCat,AlienDance,
+    DiscoPenguin,Drummer,Guitarist,Bat,Dragon };
 constexpr LPCWSTR shapes[]={L"Triangle",L"Pause",L"Stop",L"Outline play",L"Outline pause",
     L"Circle play",L"Circle pause",L"Double play",L"Note",L"Double note",L"Equalizer",
     L"Flat line",L"Waveform",L"Sine",L"Pulse",L"Speaker",L"Sound waves",L"Mini play",
     L"Mini stop",L"Record",L"Disc",L"Vinyl",L"Custom file"};
-constexpr int effects[]={Bars,Wave,Loud,Sine,Pulse,Vinyl,-1,RainbowBunny,ShadowApple,Pirouette,ShadowEye,Butterfly,BadApple};
-constexpr LPCWSTR animations[]={L"Equalizer",L"Audio waveform",L"Sound waves",L"Sine wave",L"Pulse",L"Vinyl",L"Breathing",L"Rainbow Bunny",L"Shadow Apple",L"Pirouette",L"Eye",L"Butterfly",L"Bad Apple!!"};
+constexpr int effects[]={Bars,Wave,Loud,Sine,Pulse,Vinyl,-1,RainbowBunny,ShadowApple,Pirouette,ShadowEye,Butterfly,BadApple,
+             Zombie,Snow,SantaSleigh,Fire,CustomFire,Fireworks,
+             Ghost,PixelCat,Lightning,Rain,Heartbeat,Portal,Pumpkin,Rocket,Jellyfish,DigitalRain,
+    Subwoofer,DiscoBall,ElectricOrb,RainbowSpectrum,Headphones,
+    AudioVortex,BassExplosion,DNA,LiquidAudio,Boombox,
+    Saturn,Volcano,AudioBubbles,Piano,Starfield,
+    DancingSkeleton,DancingRobot,DJFrog,DancingCat,AlienDance,
+    DiscoPenguin,Drummer,Guitarist,Bat,Dragon};
+constexpr LPCWSTR animations[]={L"Equalizer",L"Audio waveform",L"Sound waves",L"Sine wave",L"Pulse",L"Vinyl",L"Breathing",L"Rainbow Bunny",L"Shadow Apple",L"Pirouette",L"Eye",L"Butterfly",L"Bad Apple!!",
+    L"Zombie",L"Snow",L"Santa in a sleigh",L"Fire",L"Fire (custom color)",L"Fireworks",
+    L"Ghost",L"Pixel Cat",L"Lightning",L"Rain",L"Heartbeat",L"Portal",L"Pumpkin",L"Rocket",L"Jellyfish",L"Digital Rain",
+    L"Subwoofer",L"Disco Ball",L"Electric Orb",L"Rainbow Spectrum",L"Headphones",
+    L"Audio Vortex",L"Bass Explosion",L"DNA",L"Liquid Audio",L"Boombox",
+    L"Saturn",L"Volcano",L"Audio Bubbles",L"Piano",L"Starfield",
+    L"Dancing Skeleton",L"Dancing Robot",L"DJ Frog",L"Dancing Cat",L"Alien Dance",
+    L"Disco Penguin",L"Drummer",L"Guitarist",L"Bat",L"Dragon"};
 static_assert(ARRAYSIZE(effects)==ARRAYSIZE(animations));
 constexpr LPCWSTR modes[]={L"Show action",L"Show status",L"Animated"};
 constexpr LPCWSTR sources[]={L"Decorative",L"Audio level",L"Frequency bands"};
@@ -26,6 +47,13 @@ struct EffectColors {
     DWORD fg=0,bg=0;
     int transparent=0,custom=0;
 };
+struct Options {
+    int source=0,fps=10,gain=50,band=0,beat=0,hue=0,speed=0,favorite=0;
+    bool valid() const {
+        return unsigned(source)<3 && fps>=5 && fps<=15 && unsigned(band)<3 && unsigned(hue)<3 &&
+            unsigned(beat|speed|favorite)<=1 && (gain==10 || gain==25 || gain==50 || gain==75 || gain==100);
+    }
+};
 struct Settings {
     int version=1,themeId=0,shape[3]={Play,Pause,Note};
     DWORD rgb[3]={0x39cc99,0x54b8ff,0x808080};
@@ -33,7 +61,12 @@ struct Settings {
     int linked=0,rounded=0,animate=1,idle=0,hide=0,details=1;
     wchar_t file[3][MAX_PATH]{};
     EffectColors paint[ARRAYSIZE(effects)]{};
+    Options profiles[ARRAYSIZE(effects)]{};
+    int shuffle=0;
+    Options& options() { return profiles[effect]; }
     bool valid() const {
+        if(unsigned(shuffle)>1) return false;
+        for(auto& o:profiles) if(!o.valid()) return false;
         for(auto p:paint)
             if(p.fg>0xffffff || p.bg>0xffffff || unsigned(p.transparent|p.custom)>1) return false;
         for(int i=0;i<3;i++)
@@ -44,11 +77,23 @@ struct Settings {
             unsigned(color)<3 && unsigned(linked|rounded|animate|idle|hide|details)<=1;
     }
 } cfg;
+// Older registry values ended after Fireworks (19) or Bad Apple!! (13).
+constexpr DWORD seasonalSize=offsetof(Settings,paint)+19*sizeof(EffectColors);
+constexpr DWORD previousSize=offsetof(Settings,paint)+13*sizeof(EffectColors);
 void load() {
     Settings s;
     DWORD size=sizeof(s);
-    if (!RegGetValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",RRF_RT_REG_BINARY,nullptr,&s,&size)
-        && (size==sizeof(s) || size==offsetof(Settings,paint)) && s.valid()) cfg=s;
+    if (RegGetValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",RRF_RT_REG_BINARY,nullptr,&s,&size)) return;
+    if(size!=sizeof(s)) {
+        if(size!=offsetof(Settings,paint)+29*sizeof(EffectColors) && size!=seasonalSize &&
+           size!=previousSize && size!=offsetof(Settings,paint)) return;
+        for(int i=0;i<29;i++) {
+            auto& o=s.profiles[i];
+            o.gain=s.gain; o.fps=s.fps;
+            if(i<=2 || (i>=16 && i<=18) || i==23) o.source=s.source;
+        }
+    }
+    if(s.valid()) cfg=s;
 }
 bool save() {
     return cfg.valid() && !RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,sizeof(cfg));
@@ -66,7 +111,11 @@ void theme(int n) {
     case 6: s.shape[0]=Stop; s.effect=4; s.rgb[0]=0xb6bfcd; s.rgb[1]=0xff4747; break;
     }
     s.themeId=n; s.details=cfg.details; s.hide=cfg.hide;
-    for(unsigned i=0;i<ARRAYSIZE(effects);i++) s.paint[i]=cfg.paint[i];
+    s.shuffle=cfg.shuffle;
+    for(unsigned i=0;i<ARRAYSIZE(effects);i++) {
+        s.paint[i]=cfg.paint[i];
+        s.profiles[i]=cfg.profiles[i];
+    }
     cfg=s;
 }
 DWORD systemColor;
@@ -85,10 +134,30 @@ void environment() {
 DWORD color(int slot) {
     return cfg.color?systemColor:cfg.rgb[cfg.linked && slot==1?0:slot];
 }
-EffectColors effectColors() {
-    auto p=cfg.paint[cfg.effect];
+bool reactiveScene(int shape) {
+    return shape>=Subwoofer || shape==Fire || shape==CustomFire || shape==Fireworks || shape==Heartbeat;
+}
+bool supportsAudio(int shape) {
+    return shape==Bars || shape==Wave || shape==Loud || shape>=Zombie;
+}
+bool fixedColors(int shape) {
+    return shape>=Subwoofer || shape==RainbowBunny || shape==Zombie || shape==SantaSleigh || shape==Fire || shape==Fireworks ||
+        shape==PixelCat || shape==Pumpkin || shape==Rocket || shape==Jellyfish;
+}
+EffectColors effectColors(int index=cfg.effect) {
+    auto p=cfg.paint[index];
     if(p.custom) return p;
-    if(effects[cfg.effect]>=ShadowApple) return {0xffffff,0,0,0};
+    switch(effects[index]) {
+    case Ghost: return {0xf5edff,0x23193c,1,0};
+    case Lightning: return {0xffee62,0x161338,1,0};
+    case Rain: return {0x61cbff,0x102343,1,0};
+    case Heartbeat: return {0xff3260,0x260d20,1,0};
+    case Portal: return {0xb766ff,0x1b1039,1,0};
+    case DigitalRain: return {0x28ff77,0x04150c,0,0};
+    }
+    if(effects[index]==Snow) return {0xffffff,0x102343,1,0};
+    if(effects[index]==CustomFire) return {0x36deff,0,1,0};
+    if(effects[index]>=ShadowApple) return {0xffffff,0,0,0};
     return {color(1),0,1,0};
 }
 // Windows Imaging Component decodes both PNG and ICO into premultiplied BGRA.

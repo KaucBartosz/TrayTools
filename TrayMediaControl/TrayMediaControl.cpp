@@ -186,7 +186,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
     case Volume::scroll: if(!Look::hidden) Volume::change((short)w); return 0;
     case WM_ENTERMENULOOP:
         Look::inMenu=true;
-        if(Look::running) SetTimer(h,Look::tick,1000/Look::cfg.fps,nullptr);
+        if(Look::running) SetTimer(h,Look::tick,1000/Look::cfg.options().fps,nullptr);
         break;
     case WM_EXITMENULOOP:
         Look::inMenu=false;
@@ -195,6 +195,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
     case WM_TIMER:
         if (w==Volume::hoverTimer) { Volume::hover(); return 0; }
         if (w==Volume::tipTimer) { KillTimer(h,w); Volume::showing=false; refresh(false); return 0; }
+        if (w==Look::shuffleTimer) { Details::hover(true); return 0; }
         if (w==Details::poll) { Details::complete(); return 0; }
         if (w==Look::tick) { if(Look::running) Look::draw(true); return 0; }
         if (w==100 && Look::hidden) return 0;

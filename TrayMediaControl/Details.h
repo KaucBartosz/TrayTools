@@ -1,5 +1,6 @@
 #pragma once
 #include <asyncinfo.h>
+#include <string>
 
 namespace Details {
 struct Properties : IInspectable {
@@ -23,6 +24,23 @@ struct Timeline : IInspectable {
 };
 constexpr UINT poll=51;
 Operation* pending;
+bool background;
+std::wstring lastTitle,lastArtist;
+void track(LPCWSTR title,LPCWSTR artist) {
+    if(!Look::cfg.shuffle || Look::cfg.mode!=2) {
+        lastTitle.clear(); lastArtist.clear(); return;
+    }
+    if(!title || !*title || Look::dialog || Look::state!=4) return;
+    if(!artist) artist=L"";
+    bool changed=!lastTitle.empty() && (lastTitle!=title || lastArtist!=artist);
+    lastTitle=title; lastArtist=artist;
+    if(changed) {
+        static unsigned seed=GetTickCount();
+        seed=1664525u*seed+1013904223u;
+        Look::cfg.effect=Look::shuffleChoice(seed>>8);
+        Look::rebuild();
+    }
+}
 ULONGLONG next,deadline;
 void cancel() {
     KillTimer(Tray::hwnd,poll);
@@ -42,8 +60,9 @@ void complete() {
         props->get_Artist(&artist);
     }
     cancel();
-    next=GetTickCount64()+2000;
-    if(session && Look::cfg.details && !Look::hidden && !Volume::showing) {
+    track(WindowsGetStringRawBuffer(title,nullptr),WindowsGetStringRawBuffer(artist,nullptr));
+    if(!background) next=GetTickCount64()+2000;
+    if(!background && session && Look::cfg.details && !Look::hidden && !Volume::showing) {
         int level=Volume::volume(0);
         wchar_t time[40]{},volume[22]{},tip[128]{};
         Volume::Ref<Timeline> timeline;
@@ -64,10 +83,14 @@ void complete() {
     }
     WindowsDeleteString(title); WindowsDeleteString(artist);
 }
-void hover() {
+void hover(bool shuffleOnly=false) {
     auto now=GetTickCount64();
-    if(!session || !Look::cfg.details || pending || now<next || Volume::showing) return;
-    next=now+2000;
+    if(!session || pending) return;
+    if(shuffleOnly) {
+        if(!Look::cfg.shuffle || !Look::running || Look::dialog) return;
+    } else if(!Look::cfg.details || now<next || Volume::showing) return;
+    background=shuffleOnly;
+    if(!background) next=now+2000;
     if(SUCCEEDED(session->TryGetMediaPropertiesAsync((void**)&pending)) && pending) {
         deadline=now+1500;
         SetTimer(Tray::hwnd,poll,60,nullptr);

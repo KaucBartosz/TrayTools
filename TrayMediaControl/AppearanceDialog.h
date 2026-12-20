@@ -2,6 +2,7 @@
 #include <commdlg.h>
 #include <initializer_list>
 #include "Icons.h"
+#include "Gallery.h"
 
 namespace Look {
 HWND dialog;
@@ -19,7 +20,7 @@ void add(int id,LPCWSTR text) { SendDlgItemMessageW(dialog,id,CB_ADDSTRING,0,(LP
 void select(int id,int item) { SendDlgItemMessageW(dialog,id,CB_SETCURSEL,item,0); }
 void enable(int id,bool on) { EnableWindow(GetDlgItem(dialog,id),on); }
 void fillEffect() {
-    bool editable=effects[cfg.effect]!=RainbowBunny;
+    bool editable=!fixedColors(effects[cfg.effect]);
     auto p=effectColors();
     for(int id:{53,54,63,64,86,91,92}) enable(id,editable);
     CheckDlgButton(dialog,86,editable && p.transparent);
@@ -38,9 +39,9 @@ void fill(int themeIndex=-1) {
     for(int i=0;i<int(ARRAYSIZE(palettes));i++)
         if(cfg.rgb[0]==palettes[i].play && cfg.rgb[1]==palettes[i].pause) palette=i;
     select(12,palette);
-    select(13,cfg.color); select(14,cfg.effect); select(15,cfg.source);
-    select(16,cfg.fps-5); select(17,(cfg.bars-3)/2);
-    for(int i=0;i<5;i++) if(gains[i]==cfg.gain) select(18,i);
+    select(13,cfg.color); SetDlgItemTextW(dialog,14,animations[cfg.effect]); select(15,cfg.options().source);
+    select(16,cfg.options().fps-5); select(17,(cfg.bars-3)/2);
+    for(int i=0;i<5;i++) if(gains[i]==cfg.options().gain) select(18,i);
     int flags[]={cfg.linked,cfg.idle,cfg.hide,cfg.animate,cfg.rounded,cfg.details};
     for(int i=0;i<6;i++) CheckDlgButton(dialog,80+i,flags[i]);
     for(int i=0;i<3;i++) {
@@ -55,8 +56,23 @@ void fill(int themeIndex=-1) {
     }
     environment();
     fillEffect();
-    bool audio=cfg.effect<=2;
-    enable(15,audio); enable(18,audio && cfg.source);
+    auto& o=cfg.options();
+    int shape=effects[cfg.effect];
+    bool audio=supportsAudio(shape);
+    SendDlgItemMessageW(dialog,19,CB_RESETCONTENT,0,0);
+    add(19,L"Original"); add(19,L"Rainbow");
+    if(audio) add(19,L"Color sync");
+    select(19,o.hue); select(23,o.band);
+    CheckDlgButton(dialog,87,o.favorite);
+    CheckDlgButton(dialog,88,o.beat);
+    CheckDlgButton(dialog,89,o.speed);
+    CheckDlgButton(dialog,93,cfg.shuffle);
+    enable(23,o.source==2 && (shape>=Zombie || (!cfg.effect && o.hue==2)));
+    enable(88,shape>=Zombie && o.source);
+    enable(89,shape>=Zombie && o.source);
+    enable(19,shape!=RainbowBunny);
+    gallery.refresh(dialog);
+    enable(15,audio); enable(18,audio && cfg.options().source);
     enable(17,!cfg.effect); enable(84,!cfg.effect && cfg.bars<7);
     filling=false;
 }
@@ -105,7 +121,7 @@ void paint(DRAWITEMSTRUCT& d) {
     int slot=playing?slotFor(4,true):id%10;
     auto p=effectColors();
     DWORD rgb=id==63?p.fg:id==64?p.bg:swatch?color(slot):0;
-    auto brush=CreateSolidBrush(!swatch?0x302820:id>=63 && effects[cfg.effect]==RainbowBunny?
+    auto brush=CreateSolidBrush(!swatch?0x302820:id>=63 && fixedColors(effects[cfg.effect])?
         GetSysColor(COLOR_BTNFACE):reverseRGB(rgb));
     FillRect(d.hDC,&d.rcItem,brush);
     DeleteObject(brush);
@@ -116,24 +132,29 @@ void paint(DRAWITEMSTRUCT& d) {
     }
     int frame=playing && cfg.mode==2 && cfg.animate && motion?preview:0;
     int shape=playing?shapeFor(4,true):cfg.shape[slot];
-    bool cacheFrame=playing && shape!=BadApple;
+    bool livePreview=playing && running && supportsAudio(shape) && dynamicIcon;
+    bool cacheFrame=playing && shape!=BadApple && !livePreview;
     bool breathe=playing && cfg.mode==2 && cfg.effect==6;
     if(cacheFrame) frame=cachedFrame(shape,frame,breathe);
     if(shape==BadApple) frame=cfg.animate && motion?movieFrame(clock.elapsed(),clock.frequency):60;
-    HICON h=cacheFrame?previewFrames[frame]:nullptr;
+    HICON h=livePreview?dynamicIcon:cacheFrame?previewFrames[frame]:nullptr;
     if(!h) h=render(slot,shape,frame,false,breathe,playing && cfg.mode==2);
     if(h) {
         int n=GetSystemMetrics(SM_CXSMICON);
         DrawIconEx(d.hDC,(d.rcItem.right-n)/2,(d.rcItem.bottom-n)/2,h,n,n,0,nullptr,DI_NORMAL);
         if(cacheFrame) previewFrames[frame]=h;
-        else DestroyIcon(h);
+        else if(!livePreview) DestroyIcon(h);
     }
 }
 void update() {
     clearPreview();
     rebuild();
     KillTimer(dialog,1);
-    if(cfg.mode==2 && cfg.animate && motion) SetTimer(dialog,1,1000/cfg.fps,nullptr);
+    KillTimer(dialog,2);
+    if(cfg.animate && motion) {
+        SetTimer(dialog,2,80,nullptr);
+        if(cfg.mode==2) SetTimer(dialog,1,1000/cfg.options().fps,nullptr);
+    }
     for(int id=60;id<=73;id++) if(id<=64 || id>=70) InvalidateRect(GetDlgItem(dialog,id),nullptr,FALSE);
 }
 INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
@@ -145,7 +166,11 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
         for(auto p:palettes) add(12,p.name);
         add(12,L"Custom");
         for(auto s:colors) add(13,s);
-        for(auto s:animations) add(14,s);
+        gallery={};
+        for(auto s:categories) add(94,s);
+        select(94,0);
+        gallery.page=cfg.effect/pageSize;
+        for(auto s:{L"Bass",L"Mid",L"Treble"}) add(23,s);
         for(auto s:sources) add(15,s);
         wchar_t label[16];
         for(int i=5;i<=15;i++) { StringCchPrintfW(label,16,L"%d fps",i); add(16,label); }
@@ -159,7 +184,16 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
         fill(cfg.themeId); update(); return TRUE;
     }
     if(msg==WM_DESTROY) { clearPreview(); return TRUE; }
-    if(msg==WM_DRAWITEM) { paint(*(DRAWITEMSTRUCT*)l); return TRUE; }
+    if(msg==WM_DRAWITEM) {
+        auto& item=*(DRAWITEMSTRUCT*)l;
+        if(w>=300 && w<300+pageSize) gallery.paintTile(item);
+        else paint(item);
+        return TRUE;
+    }
+    if(msg==WM_TIMER && w==2) {
+        for(int j=0;j<pageSize && gallery.at(j)>=0;j++) InvalidateRect(GetDlgItem(h,300+j),nullptr,FALSE);
+        return TRUE;
+    }
     if(msg==WM_TIMER && w==1) {
         // DialogBox runs a nested loop, so keep the tray moving with the preview.
         if(running && clock.timer) draw(true);
@@ -201,7 +235,16 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
         }
         return TRUE;
     }
-    if(id>=10 && id<=22 && event==CBN_SELCHANGE) {
+    if(id==94 && event==CBN_SELCHANGE) {
+        gallery.category=SendDlgItemMessageW(h,94,CB_GETCURSEL,0,0);
+        gallery.page=0; gallery.refresh(h); return TRUE;
+    }
+    if((id==97 || id==98) && event==BN_CLICKED) {
+        gallery.page+=id==98?1:-1;
+        if(gallery.page<0) gallery.page=0;
+        gallery.refresh(h); return TRUE;
+    }
+    if(id>=10 && id<=23 && event==CBN_SELCHANGE) {
         int n=SendDlgItemMessageW(h,id,CB_GETCURSEL,0,0);
         if(n<0) return TRUE;
         switch(id) {
@@ -211,15 +254,27 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
             cfg.rgb[0]=palettes[n].play; cfg.rgb[1]=palettes[n].pause; cfg.color=cfg.linked=0;
         } break;
         case 13: cfg.color=n; break;
-        case 14: cfg.effect=n; cfg.mode=2; break;
-        case 15: cfg.source=n; break;
-        case 16: cfg.fps=n+5; break;
+        case 19: cfg.options().hue=n; if(n==2 && !cfg.options().source) cfg.options().source=1; break;
+        case 23: cfg.options().band=n; break;
+        case 15:
+            cfg.options().source=n;
+            if(!n && cfg.options().hue==2) cfg.options().hue=0;
+            break;
+        case 16: cfg.options().fps=n+5; break;
         case 17: cfg.bars=3+2*n; break;
-        case 18: cfg.gain=gains[n]; break;
+        case 18: cfg.options().gain=gains[n]; break;
         default: if(n==Custom && !*cfg.file[i]) browse(i); else cfg.shape[i]=n;
         }
     } else if(event==BN_CLICKED) {
-        if(id==90) { cfg=Settings{}; themeIndex=0; }
+        if(id>=300 && id<300+pageSize) {
+            int index=gallery.at(id-300);
+            if(index<0) return TRUE;
+            cfg.effect=index; cfg.mode=2;
+        } else if(id==87) cfg.options().favorite=IsDlgButtonChecked(h,id);
+        else if(id==88) cfg.options().beat=IsDlgButtonChecked(h,id);
+        else if(id==89) cfg.options().speed=IsDlgButtonChecked(h,id);
+        else if(id==93) cfg.shuffle=IsDlgButtonChecked(h,id);
+        else if(id==90) { cfg=Settings{}; themeIndex=0; gallery={}; select(94,0); }
         else if(id>=30 && id<=32) { if(!browse(i)) return TRUE; }
         else if(id>=40 && id<=42) cfg.tint[i]=IsDlgButtonChecked(h,id);
         else if(id==91 || id==92 || id==86) {
@@ -250,6 +305,7 @@ INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
             *flags[i]=IsDlgButtonChecked(h,id);
         } else return FALSE;
     } else return FALSE;
+    if(id==10) { gallery.category=0; select(94,0); gallery.page=cfg.effect/pageSize; }
     if(id==22 || id==32 || id==42 || id==62) cfg.idle=1;
     fill(themeIndex); update(); return TRUE;
 }

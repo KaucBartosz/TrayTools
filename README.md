@@ -112,4 +112,4 @@ Each script writes the executable into its own project folder. Only the matching
 
 ## Code signing policy
 
-Version 1.5.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.
+Version 1.6.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.

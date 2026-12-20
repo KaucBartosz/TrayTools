@@ -32,6 +32,46 @@ void appearanceTests() {
             assert(white>0 && white<256);
         }
     }
+    for(unsigned i=0;i<ARRAYSIZE(effects);i++) {
+        int shape=effects[i];
+        if(shape<Zombie) continue;
+        cfg.effect=i;
+        assert(cfg.valid() && shapeFor(4,true)==shape);
+        auto first=sceneFrame(shape,0,effectColors());
+        bool moving=false;
+        for(int f=0;f<frames;f++) {
+            auto a=sceneFrame(shape,f,effectColors());
+            auto b=sceneFrame(shape,f,{0x123456,0xabcdef,0,1});
+            assert((memcmp(&a,&b,sizeof(a))==0)==fixedColors(shape));
+            moving|=memcmp(&a,&first,sizeof(a))!=0;
+            bool visible=false;
+            for(auto& row:a.pixels) for(auto pixel:row) visible|=pixel!=0;
+            assert(visible);
+        }
+        assert(moving);
+        if(reactiveScene(shape)) {
+            assert(supportsAudio(shape));
+            MusicResponse response;
+            response.update(0);
+            auto quiet=sceneFrame(shape,0,effectColors(),&response);
+            response.update(1);
+            auto loud=sceneFrame(shape,0,effectColors(),&response);
+            assert(memcmp(&quiet,&loud,sizeof(quiet))!=0);
+            assert(response.ages[0]==4);
+            for(int j=0;j<16;j++) response.update(1);
+            assert(response.next==1 && response.ages[0]==16);
+            response.update(0);
+            response.update(.6f);
+            assert(response.ages[1]==4);
+            auto icon=render(1,shape,0,true,false,true);
+            assert(icon && DestroyIcon(icon));
+        }
+    }
+    MusicResponse pulses;
+    pulses.update(.35f,true);
+    assert(pulses.beat && pulses.level==1);
+    pulses.update(.35f,true);
+    assert(!pulses.beat && pulses.level<1);
     cfg.mode=1;
     assert(shapeFor(4,true)==Play && shapeFor(5,true)==Pause && shapeFor(3,true)==Stop);
     for(unsigned i=0;i<ARRAYSIZE(themes);i++) { theme(i); assert(cfg.valid()); }
@@ -46,6 +86,21 @@ void appearanceTests() {
     cfg.paint[2]={0x44cc00,0x123456,1,1};
     theme(1);
     cfg.rgb[2]=0x123456;
+    assert(!RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,previousSize));
+    cfg=Settings{};
+    load();
+    assert(cfg.effect==1 && cfg.paint[1].fg==0xff0000 && !cfg.paint[13].custom);
+    cfg.source=2; cfg.fps=12; cfg.gain=75;
+    assert(!RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,
+        offsetof(Settings,paint)+29*sizeof(EffectColors)));
+    cfg=Settings{}; load();
+    assert(cfg.profiles[18].source==2 && cfg.profiles[18].fps==12 && cfg.profiles[18].gain==75);
+    assert(cfg.profiles[29].fps==10 && cfg.profiles[29].source==0);
+    cfg.paint[17]={0x991122,0,1,1};
+    assert(!RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,seasonalSize));
+    cfg=Settings{};
+    load();
+    assert(cfg.paint[17].fg==0x991122 && !cfg.paint[19].custom);
     assert(save());
     cfg=Settings{};
     load();
@@ -83,14 +138,51 @@ void appearanceTests() {
     assert(effectColors().fg==0x654321 && effectColors().bg==0x123456);
     SendDlgItemMessageW(h,86,BM_CLICK,0,0);
     assert(effectColors().transparent);
-    select(14,1);
-    SendMessageW(h,WM_COMMAND,MAKEWPARAM(14,CBN_SELCHANGE),0);
+    auto choose=[&](int index) {
+        gallery.page=index/pageSize;
+        gallery.refresh(h);
+        SendDlgItemMessageW(h,300+index%pageSize,BM_CLICK,0,0);
+        assert(cfg.effect==index);
+    };
+    choose(1);
     SetDlgItemTextW(h,53,L"#987654");
-    select(14,7);
-    SendMessageW(h,WM_COMMAND,MAKEWPARAM(14,CBN_SELCHANGE),0);
+    choose(7);
     assert(!IsWindowEnabled(GetDlgItem(h,63)));
-    select(14,0);
-    SendMessageW(h,WM_COMMAND,MAKEWPARAM(14,CBN_SELCHANGE),0);
+    for(int cat=0;cat<int(ARRAYSIZE(categories));cat++) {
+        select(94,cat); SendMessageW(h,WM_COMMAND,MAKEWPARAM(94,CBN_SELCHANGE),0);
+        if(cat==2) assert(gallery.count==15);
+        if(cat==3) assert(gallery.count==10);
+        if(cat==1) assert(!gallery.count);
+    }
+    select(94,0); SendMessageW(h,WM_COMMAND,MAKEWPARAM(94,CBN_SELCHANGE),0);
+    SendDlgItemMessageW(h,98,BM_CLICK,0,0);
+    assert(gallery.page==1);
+    SendDlgItemMessageW(h,97,BM_CLICK,0,0);
+    assert(gallery.page==0);
+    for(unsigned i=13;i<ARRAYSIZE(effects);i++) {
+        choose(i);
+        assert(cfg.effect==int(i));
+        assert(!!IsWindowEnabled(GetDlgItem(h,15))==supportsAudio(effects[i]));
+        assert(!!IsWindowEnabled(GetDlgItem(h,63))!=fixedColors(effects[i]));
+    }
+    choose(29);
+    SendDlgItemMessageW(h,87,BM_CLICK,0,0);
+    for(int id:{15,16,18,19,23}) {
+        select(id,2);
+        SendMessageW(h,WM_COMMAND,MAKEWPARAM(id,CBN_SELCHANGE),0);
+    }
+    for(int id:{88,89,93}) SendDlgItemMessageW(h,id,BM_CLICK,0,0);
+    choose(30);
+    assert(!cfg.options().source && shuffleChoice(42)==29);
+    choose(29);
+    assert(save());
+    cfg=Settings{}; load();
+    auto o=cfg.options();
+    assert(o.favorite && o.beat && o.speed && o.fps==7 && o.source==2 && o.band==2 && o.hue==2 && cfg.shuffle);
+    select(94,1); SendMessageW(h,WM_COMMAND,MAKEWPARAM(94,CBN_SELCHANGE),0);
+    assert(gallery.count==1 && gallery.at(0)==29);
+    select(94,0); SendMessageW(h,WM_COMMAND,MAKEWPARAM(94,CBN_SELCHANGE),0);
+    choose(0);
     assert(effectColors().fg==0x654321);
     SendDlgItemMessageW(h,92,BM_CLICK,0,0);
     assert(!effectColors().custom && cfg.paint[1].fg==0x987654);
@@ -102,6 +194,13 @@ void appearanceTests() {
     assert(mediaKeys==2);
     theme(2);
     present=true; state=4;
+    cfg.shuffle=1; cfg.profiles[30].favorite=1;
+    Details::track(L"First",L"A");
+    Details::track(L"First",L"A");
+    assert(cfg.effect==0);
+    Details::track(L"Second",L"A");
+    assert(cfg.effect==30);
+    cfg=Settings{}; theme(2);
     rebuild();
     assert(!running);
     clear();
@@ -192,7 +291,13 @@ int wmain(int argc,wchar_t** argv) {
     }
     Volume::step=2;
     puts("Wheel OK");
-    StringCchPrintfW(Volume::key,128,L"Software\\TrayTools\\Test-%lu-%llu",GetCurrentProcessId(),GetTickCount64());
+    if(FAILED(StringCchPrintfW(Volume::key,128,L"Software\\TrayTools\\Test-%lu-%llu",GetCurrentProcessId(),GetTickCount64()))) return 1;
+    // Refuse to use any pre-existing key. Windows expires this volatile key at hive unload.
+    HKEY testKey=nullptr;
+    DWORD disposition=0;
+    if(RegCreateKeyExW(HKEY_CURRENT_USER,Volume::key,0,nullptr,REG_OPTION_VOLATILE,
+                       KEY_READ|KEY_WRITE,nullptr,&testKey,&disposition)!=ERROR_SUCCESS) return 1;
+    if(disposition!=REG_CREATED_NEW_KEY) { RegCloseKey(testKey); return 1; }
     for (int step=1;step<=10;step++) {
         Volume::setStep(step);
         Volume::step=0;
@@ -215,7 +320,7 @@ int wmain(int argc,wchar_t** argv) {
     }
     Tray::hwnd=CreateWindowW(L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
     appearanceTests();
-    assert(RegDeleteKeyW(HKEY_CURRENT_USER,Volume::key)==ERROR_SUCCESS);
+    RegCloseKey(testKey);
     connect();
     MSG msg;
     for (int i=0;i<100 && !manager;i++) {

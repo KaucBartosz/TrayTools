@@ -1,6 +1,7 @@
 #pragma once
 #include "Appearance.h"
 #include "Silhouettes.h"
+#include "Scenes.h"
 
 namespace Look {
 constexpr int frames=24;
@@ -123,9 +124,9 @@ struct FrameClock {
         if(!timer) timer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_MODIFY_STATE|SYNCHRONIZE);
         if(!timer) return false;
         LONGLONG elapsed=now()-start;
-        ULONGLONG next=elapsed*cfg.fps/frequency+1;
+        ULONGLONG next=elapsed*cfg.options().fps/frequency+1;
         index=next>index?next:index+1;
-        LONGLONG left=(index*frequency+cfg.fps-1)/cfg.fps-elapsed;
+        LONGLONG left=(index*frequency+cfg.options().fps-1)/cfg.options().fps-elapsed;
         LARGE_INTEGER due;
         due.QuadPart=left>0?-(left*10000000/frequency+1):-1;
         if(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)) return true;
@@ -178,8 +179,13 @@ struct MoviePalette {
         valid=true;
     }
 } moviePalette;
-HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,bool animated=false) {
-    auto p=effectColors();
+MusicResponse music;
+HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,bool animated=false,int index=cfg.effect) {
+    auto p=effectColors(index);
+    auto& o=cfg.profiles[index];
+    bool tint=animated && (o.hue==1 || (o.hue==2 && live));
+    DWORD hue=wheelColor(o.hue==2?int(music.level*18)+14:frame);
+    if(tint && shape<Zombie) p.fg=hue;
     DWORD background=p.transparent?0:0xff000000u|p.bg;
     if(shape==BadApple) {
         static const BYTE* movie=movieData();
@@ -192,6 +198,15 @@ HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false,boo
             },true);
         }
         shape=Pause;
+    }
+    if(shape>=Zombie && shape<=Dragon) {
+        auto scene=sceneFrame(shape,frame,p,live?&music:nullptr);
+        if(tint) for(auto& row:scene.pixels) for(auto& c:row) if(c && (fixedColors(shape) || c!=background)) {
+            int light=int(((c>>16)&255)+((c>>8)&255)+(c&255));
+            c=0xff000000u|shade(hue,25+light/5);
+        }
+        if(live) return surface.draw([&](int x,int y){return scene.pixels[y][x];});
+        return Tray::draw([&](int x,int y){return scene.pixels[y][x];});
     }
     if(shape==RainbowBunny) return Tray::draw([=](int x,int y){return bunnyPixel(x,y,frame);});
     if(shape>=ShadowApple && shape<=Butterfly)
@@ -225,6 +240,7 @@ int lastMovie=-1;
 AudioFrame lastAudio;
 bool inMenu;
 int cachedFrame(int shape,int frame,bool breathe) {
+    if(cfg.options().hue) return frame;
     if(breathe) {
         // A custom Pause shape can have its own motion as well as brightness.
         if(shape==Bars || shape==Wave || shape==Sine || shape==Pulse || shape==Loud || shape==Vinyl) return frame;
@@ -248,6 +264,7 @@ void clear() {
     clock.reset();
     surface.reset();
     lastMovie=-1;
+    music={};
     Meter::stop();
     for(auto& h:cache) { if(h) DestroyIcon(h); h=nullptr; }
     if(dynamicIcon) DestroyIcon(dynamicIcon);
@@ -257,18 +274,35 @@ void clear() {
 }
 void draw(bool advance=false) {
     int shape=shapeFor(state,present),slot=slotFor(state,present);
-    bool live=running && cfg.source && cfg.effect<=2 && Meter::read(cfg.bars,cfg.gain,cfg.source==2 && !cfg.effect);
-    if(advance) phase=(phase+1)%frames;
+    auto& o=cfg.options();
+    bool scene=shape>=Zombie;
+    bool spectrum=o.source==2 && (shape==Bars || scene);
+    bool live=running && o.source && supportsAudio(effects[cfg.effect]) &&
+        Meter::read(scene?7:cfg.bars,o.gain,spectrum);
+    if(live) {
+        float signal=Meter::levels[spectrum?o.band*(scene?3:(cfg.bars-1)/2):0];
+        music.update(signal,o.beat!=0,o.speed!=0);
+        if(scene && spectrum) for(int i=0;i<7;i++) music.bands[i]=Meter::levels[i];
+    } else music={};
+    if(advance) {
+        if(live && scene) {
+            double speed=shape==AudioVortex || shape==Starfield || shape==Bat?.6+.85*music.level:1.;
+            if(o.speed) speed*=.35+1.6*music.level;
+            if(!reactiveScene(shape)) speed*=.5+music.level;
+            music.position=fmod(music.position+speed,frames);
+            phase=int(music.position);
+        } else phase=(phase+1)%frames;
+    }
     bool dynamic=live || shape==BadApple;
     bool breathe=present && cfg.mode==2 && state==4 && cfg.effect==6;
     int frame=shape==BadApple?(running?movieFrame(clock.elapsed(),clock.frequency):60):phase;
     bool canSkip=advance && Tray::added && Tray::data.hIcon;
     AudioFrame audio;
-    if(live) {
+    if(live && !scene) {
         audio=audioFrame(shape);
-        if(canSkip && dynamicIcon && audio==lastAudio) return;
+        if(canSkip && !o.hue && dynamicIcon && audio==lastAudio) return;
     }
-    if(canSkip && shape==BadApple && lastMovie>=0) {
+    if(canSkip && !o.hue && shape==BadApple && lastMovie>=0) {
         auto data=movieData();
         if(data && !memcmp(data+frame*movieSize,data+lastMovie*movieSize,movieSize)) return;
     }
@@ -304,13 +338,24 @@ void draw(bool advance=false) {
     if(dynamicIcon) DestroyIcon(dynamicIcon);
     dynamicIcon=dynamic?icon:nullptr;
 }
+constexpr UINT shuffleTimer=52;
+int shuffleChoice(unsigned random) {
+    int choices[ARRAYSIZE(effects)],count=0;
+    bool favorites=false;
+    for(auto& o:cfg.profiles) favorites|=o.favorite!=0;
+    for(int i=0;i<int(ARRAYSIZE(effects));i++)
+        if(i!=cfg.effect && (!favorites || cfg.profiles[i].favorite)) choices[count++]=i;
+    return count?choices[random%count]:cfg.effect;
+}
 void rebuild() {
     clear();
     environment();
     hidden=!present && cfg.hide;
     running=present && state==4 && cfg.mode==2 && cfg.animate && motion && !Bridge::hidden;
+    KillTimer(Tray::hwnd,shuffleTimer);
+    if(running && cfg.shuffle) SetTimer(Tray::hwnd,shuffleTimer,1200,nullptr);
     draw();
-    if(running && (!clock.arm() || inMenu)) SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+    if(running && (!clock.arm() || inMenu)) SetTimer(Tray::hwnd,tick,1000/cfg.options().fps,nullptr);
 }
 // Wait for both frame deadlines and normal messages on the UI thread.
 void messageLoop() {
@@ -320,12 +365,12 @@ void messageLoop() {
             DWORD result=MsgWaitForMultipleObjectsEx(1,&clock.timer,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if(result==WAIT_OBJECT_0) {
                 draw(true);
-                if(!clock.arm()) SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+                if(!clock.arm()) SetTimer(Tray::hwnd,tick,1000/cfg.options().fps,nullptr);
                 continue;
             }
             if(result==WAIT_FAILED) {
                 clock.reset();
-                SetTimer(Tray::hwnd,tick,1000/cfg.fps,nullptr);
+                SetTimer(Tray::hwnd,tick,1000/cfg.options().fps,nullptr);
             }
             if(!PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) continue;
             if(msg.message==WM_QUIT) break;

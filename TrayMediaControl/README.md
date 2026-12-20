@@ -4,6 +4,19 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## Animation gallery
+
+Open **Appearance** and click a tile to switch to **Animated**. Browse 54 effects with **Previous** and **Next**, or filter by category. The gallery previews decorative loops. The selected tile follows live audio during playback. **Enable motion** and Windows motion settings also control the previews.
+
+![25 new visualizers and performers in decorative mode](docs/visualizers.gif)
+
+- **Favorite** adds a star to the selected tile. **Favorites** shows only starred animations.
+- **Shuffle on track change** chooses a different favorite when the player reports a new title or artist. With no favorites it uses the whole gallery. One favorite keeps that animation selected. Shuffle pauses while Appearance is open. Players without track titles cannot trigger it.
+- **Decorative** is the default. Choose **Audio level** for overall volume or **Frequency bands** to use **Bass**, **Mid** or **Treble**. Rainbow Spectrum, Piano and Boombox also display seven bands. The equalizer retains its own bar count.
+- **Beat detection** emphasizes sudden rises in the selected signal. **Audio speed** varies animation speed with the signal. These controls are available on audio-driven scenes.
+- **Rainbow** cycles through hues. **Color sync** follows the audio and selects Audio level if the effect was decorative. **Original** restores the usual palette.
+- Each effect remembers its source, sensitivity, frame rate, frequency band, beat detection, audio speed, color mode and favorite status. Click **OK** to save. **Cancel** restores the previous settings.
+
 ## New in 1.5.0
 
 Playback animations use more precise timing and skip duplicate tray updates. The equalizer keeps listening during silence and resumes as sound returns. Bad Apple!! reuses drawing buffers and a palette lookup table. [See the performance comparison](../.github/releases/v1.5.0.md).
@@ -12,7 +25,7 @@ Playback animations use more precise timing and skip duplicate tray updates. The
 
 Open **Appearance**, select an animation and click the **Foreground** and **Background** swatches or enter six-digit hex colors. Picking a background makes it opaque. Check **Transparent background** to show the taskbar behind the animation. **Swap colors** exchanges the two colors. **Reset colors** restores the selected effect's original palette. **Reset defaults** clears all custom palettes.
 
-Click **OK** to save. Each animation remembers its colors across theme changes and restarts. Rainbow Bunny keeps its own colors. Bad Apple!! maps the original shades of gray to the chosen colors. With transparency enabled, brighter pixels are more opaque.
+Click **OK** to save. Each animation remembers its colors across theme changes and restarts. Rainbow Bunny, Zombie, Santa in a sleigh, Fire, Fireworks, Pixel Cat, Pumpkin, Rocket and Jellyfish keep their own colors. Bad Apple!! maps the original shades of gray to the chosen colors. With transparency enabled, brighter pixels are more opaque.
 
 ## New in 1.3.0
 
@@ -72,11 +85,17 @@ Try **Circle play** and **Circle pause**, then choose the **Sunset** palette. Le
 
 ## Animation and audio
 
-Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing, Rainbow Bunny, Shadow Apple, Pirouette, Eye, Butterfly or Bad Apple!!. **Decorative** plays a repeating animation without reading audio.
+Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing, Rainbow Bunny, Shadow Apple, Pirouette, Eye, Butterfly, Bad Apple!!, Zombie, Snow, Santa in a sleigh, Fire, Fire (custom color), Fireworks, Ghost, Pixel Cat, Lightning, Rain, Heartbeat, Portal, Pumpkin, Rocket, Jellyfish or Digital Rain. **Decorative** plays a repeating animation without reading audio.
 
 ![Enlarged previews of the first seven effects at 10 fps](docs/effects.gif)
 
 **Bad Apple!!** plays the full silent video loop in grayscale. The 16 × 12 picture keeps its original aspect ratio. The refresh rate controls smoothness without changing playback speed. With motion disabled, the icon shows a still from four seconds in. The video starts over when playback resumes.
+
+**Snow** starts with white flakes on a transparent background. **Fire** uses a warm palette. **Fire (custom color)** builds four shades from your foreground color. Both Snow and Fire (custom color) support a custom background.
+
+![Zombie, Snow, Santa in a sleigh, both fire palettes and Fireworks at 10 fps](docs/scenes.gif)
+
+![Ghost, Pixel Cat, Lightning, Rain, Heartbeat, Portal, Pumpkin, Rocket, Jellyfish and Digital Rain](docs/more-scenes.gif)
 
 **Rainbow Bunny** uses its own colors and leaves a waving rainbow trail during playback.
 
@@ -86,9 +105,10 @@ Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave
 
 ![Shadow Apple, Pirouette, Eye and Butterfly at 10 fps](docs/shadow-effects.gif)
 
-- **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview inside the dialog simulates playback.
+- **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview simulates playback when live frames are unavailable.
 - Equalizer, Audio waveform and Sound waves can use **Audio level**. **Frequency bands** measures separate frequencies for the equalizer and uses the level for the other two. Sensitivity controls the response. The equalizer supports 3, 5 or 7 bars. Rounded tips require 3 or 5 bars.
-- The tray skips identical frames. During silence, the meter keeps listening while the icon settles and stops refreshing. Normal playback uses a high-resolution timer when available. While a menu or the Appearance dialog is open, Windows message timers take over.
+- For **Fire**, **Fire (custom color)**, **Fireworks** and **Heartbeat**, select **Audio level** for overall volume or **Frequency bands** for the selected band (bass defaults to 80 Hz). Flames grow taller and the heart expands as the signal rises. Sudden increases trigger fireworks. Adjust sensitivity if bursts are too frequent or too rare. Choose **Decorative** to return to the loop.
+- The tray skips identical meter frames. During silence, the meter keeps listening while the icon settles and stops refreshing. Normal playback uses a high-resolution timer when available. While a menu or the Appearance dialog is open, Windows message timers take over.
 - Reactive modes read the default multimedia output mix through WASAPI loopback. Other applications can affect it and a player routed elsewhere may be absent. Samples stay in memory. If capture is unavailable the animation uses decorative frames. Capture stops when playback pauses or the tray icon is managed by TrayShortcut.
 
 ## Track details

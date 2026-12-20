@@ -35,6 +35,6 @@ try {
         foreach ($app in $apps) { Copy-Item "$stage/$app/$app.exe" .build/portable }
         & "$PSScriptRoot/verify.ps1" -Directory .build/portable
     }
-    & $wix build Installer\Package.wxs -arch x64 -ext WixToolset.UI.wixext -culture pl-PL -intermediateFolder .build\obj -o dist\TrayTools-1.5.0-x64.msi
+    & $wix build Installer\Package.wxs -arch x64 -ext WixToolset.UI.wixext -culture pl-PL -intermediateFolder .build\obj -o dist\TrayTools-1.6.0-x64.msi
     if ($LASTEXITCODE) { throw 'MSI build failed' }
 } finally { Pop-Location }
