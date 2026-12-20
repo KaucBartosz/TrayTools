@@ -1,8 +1,12 @@
 # TrayTools for Windows 10 and 11 x64
 
+[TrayTools](../README.md) · [Latest release](https://github.com/KaucBartosz/TrayTools/releases/latest)
+
 Open **TrayTools-1.0.0-x64.msi**, select any of the six tools and choose **Zastosuj**. The Polish installer includes TrayTools Manager with every selection. It installs under `%LOCALAPPDATA%\Programs\TrayTools` for the current user. Close running tools before changing the installation.
 
 Open **TrayTools Manager** from Start. On Polish Windows the controls are **Uruchom** and **Uruchom z Windows**. Other languages use English. The manager does not stay resident. The individual EXEs also work without installation.
+
+[![Start TrayAudio and enable it at sign-in in TrayTools Manager](../TrayToolsManager/docs/start.gif)](../TrayToolsManager/README.md)
 
 Run the same MSI again to change tools or remove the suite. Removal attempts to clear matching startup entries and retains user settings. If a startup conflict appears, check whether a portable copy already starts at login. Remove that entry from the original tool before enabling the installed copy.
 

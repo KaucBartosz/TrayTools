@@ -8,7 +8,7 @@ Play or pause media and adjust the player's volume from the Windows notification
 
 Start a song or video in your usual player. Look near the clock or open the tray overflow. The icon shows **what the next click will do**. While music is playing, click the blue bars to pause. Click the green triangle to resume.
 
-![The tray icon changes from Play to Pause when playback starts and back to Play when paused](docs/playback.gif)
+![Click Pause to stop playback, then Play to resume](docs/playback.gif)
 
 | Gesture | Action |
 | --- | --- |

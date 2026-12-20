@@ -1,6 +1,6 @@
 # TrayShortcut 1.7
 
-[Back to TrayTools](../README.md)
+[TrayTools](../README.md) · [Latest release](https://github.com/KaucBartosz/TrayTools/releases/latest)
 
 Run [TrayShortcut.exe](TrayShortcut.exe) on Windows 10 or 11 x64. Keep frequently used shortcuts next to the clock and group the rest into drawers. Everything runs in one process.
 
@@ -8,7 +8,7 @@ Run [TrayShortcut.exe](TrayShortcut.exe) on Windows 10 or 11 x64. Keep frequentl
 
 Right-click a shortcut and choose **Move to drawer → Shortcut Drawer**. By default, hover over the new icon for 200 ms or click it to open the panel. A drawer only appears when it has visible shortcuts. Find empty drawers under **Drawers** on any tray icon.
 
-![Open drawer with nine shortcuts](panel.png)
+[![Click the drawer icon and select a shortcut in the panel](docs/drawer.gif)](panel.png)
 
 - Left-click a shortcut to open it. Right-click for its menu. Drag onto another tile to reorder. Scroll with the wheel when the grid exceeds the work area.
 - Hover over a tile to see its name at the bottom. Press Esc, click outside or leave the panel and tray icon for 350 ms to dismiss it with the default settings.

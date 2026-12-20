@@ -1,8 +1,8 @@
 # TrayNetwork 0.3
 
-[TrayTools](../README.md) · Windows 10/11 x64
+[TrayTools](../README.md) · [Latest release](https://github.com/KaucBartosz/TrayTools/releases/latest)
 
-Run `TrayNetwork.exe` to monitor the interface Windows uses to reach the primary ping target. Counters include local network traffic. If there is no IPv4 route, the tool tries IPv6.
+Run [TrayNetwork.exe](TrayNetwork.exe) on Windows 10 or 11 x64 to monitor the interface Windows uses to reach the primary ping target. Counters include local network traffic. If there is no IPv4 route, the tool tries IPv6.
 
 ## Using the tray icon
 
@@ -12,6 +12,8 @@ Run `TrayNetwork.exe` to monitor the interface Windows uses to reach the primary
 | Left-click | Open the statistics panel. Press Esc or click outside to close it. |
 | Middle-click | Copy the local IP address |
 | Right-click | Choose a profile, sampling intervals, icons, units, theme, or notifications |
+
+![Click the network icon to see live transfer rates and the traffic graph](docs/traffic.gif)
 
 The graph covers 60 seconds. Teal shows downloads and purple shows uploads. Both use the same scale, with the upper limit shown below the graph on the right. **Mb/s** switches from bytes to bits. Units scale by factors of 1,000.
 

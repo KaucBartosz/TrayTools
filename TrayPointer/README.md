@@ -1,10 +1,12 @@
 # TrayPointer
 
-[TrayTools](../README.md)
+[TrayTools](../README.md) · [Latest release](https://github.com/KaucBartosz/TrayTools/releases/latest)
 
 **Windows 10 and 11 x64.** Run [TrayPointer.exe](TrayPointer.exe) as a standard user. Look for the ring icon near the clock. All effects, the shortcut and automatic startup are off on first launch. Left-click for a halo or right-click and choose **Find cursor now** to try the locator once. Choose **Exit** to stop all effects.
 
 TrayPointer helps you find the cursor on a large desktop and show an audience where to look. It runs from the notification area and follows the [TrayTools design philosophy](../PHILOSOPHY.md).
+
+![Click the pointer icon to turn on the halo, move the cursor and click again to hide it](docs/halo.gif)
 
 ## Shake to find cursor
 
