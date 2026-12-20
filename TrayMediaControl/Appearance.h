@@ -1,0 +1,108 @@
+#pragma once
+#include <dwmapi.h>
+#include <wincodec.h>
+#include "AudioMeter.h"
+
+namespace Look {
+enum Shape { Play,Pause,Stop,Outline,OutlinePause,Circle,CirclePause,Double,Note,Notes,
+             Bars,Flat,Wave,Sine,Pulse,Speaker,Loud,Small,Square,Record,Disc,Vinyl,Custom };
+constexpr LPCWSTR shapes[]={L"Triangle",L"Pause",L"Stop",L"Outline play",L"Outline pause",
+    L"Circle play",L"Circle pause",L"Double play",L"Note",L"Double note",L"Equalizer",
+    L"Flat line",L"Waveform",L"Sine",L"Pulse",L"Speaker",L"Sound waves",L"Mini play",
+    L"Mini stop",L"Record",L"Disc",L"Vinyl",L"Custom file"};
+constexpr int effects[]={Bars,Wave,Loud,Sine,Pulse,Vinyl,-1};
+constexpr LPCWSTR animations[]={L"Equalizer",L"Audio waveform",L"Sound waves",L"Sine wave",L"Pulse",L"Vinyl",L"Breathing"};
+constexpr LPCWSTR modes[]={L"Show action",L"Show status",L"Animated"};
+constexpr LPCWSTR sources[]={L"Decorative",L"Audio level",L"Frequency bands"};
+constexpr LPCWSTR colors[]={L"Manual",L"Windows contrast",L"Windows accent"};
+constexpr LPCWSTR themes[]={L"Classic",L"Studio",L"Equalizer",L"Neon",L"Minimal",L"Vinyl",L"Recorder"};
+struct Palette { LPCWSTR name; DWORD play,pause; };
+constexpr Palette palettes[]={
+    {L"Default",0x39cc99,0x54b8ff},{L"Spotify",0x1db954,0xffffff},{L"Neon",0x00e5ff,0xff2daa},
+    {L"Sunset",0xff9f43,0xa855f7},{L"Traffic",0x4ade80,0xf87171},{L"Monochrome",0xffffff,0xffffff},
+    {L"Nord",0x88c0d0,0xb48ead},{L"Gold",0xffd166,0xe5e7eb}};
+struct Settings {
+    int version=1,themeId=0,shape[3]={Play,Pause,Note};
+    DWORD rgb[3]={0x39cc99,0x54b8ff,0x808080};
+    int tint[3]{},mode=0,effect=0,source=0,fps=10,bars=5,gain=50,color=0;
+    int linked=0,rounded=0,animate=1,idle=0,hide=0,details=1;
+    wchar_t file[3][MAX_PATH]{};
+    bool valid() const {
+        for(int i=0;i<3;i++)
+            if(unsigned(shape[i])>Custom || rgb[i]>0xffffff || file[i][MAX_PATH-1] || unsigned(tint[i])>1) return false;
+        return version==1 && unsigned(themeId)<=ARRAYSIZE(themes) && unsigned(mode)<3 && unsigned(effect)<ARRAYSIZE(effects) &&
+            unsigned(source)<3 && fps>=5 && fps<=15 && (bars==3 || bars==5 || bars==7) &&
+            (gain==10 || gain==25 || gain==50 || gain==75 || gain==100) &&
+            unsigned(color)<3 && unsigned(linked|rounded|animate|idle|hide|details)<=1;
+    }
+} cfg;
+void load() {
+    Settings s;
+    DWORD size=sizeof(s);
+    if (!RegGetValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",RRF_RT_REG_BINARY,nullptr,&s,&size)
+        && size==sizeof(s) && s.valid()) cfg=s;
+}
+bool save() {
+    return cfg.valid() && !RegSetKeyValueW(HKEY_CURRENT_USER,Volume::key,L"Appearance",REG_BINARY,&cfg,sizeof(cfg));
+}
+void theme(int n) {
+    Settings s;
+    s.mode=2; s.idle=1;
+    switch(n) {
+    case 0: s=Settings{}; break;
+    case 1: s.effect=1; s.rgb[0]=0xb6bfcd; s.rgb[1]=0x39cc99; break;
+    case 2: s.rgb[0]=0xffffff; s.rgb[1]=0x1db954; break;
+    case 3: s.effect=1; s.rgb[0]=0xff2daa; s.rgb[1]=0x00e5ff; break;
+    case 4: s.mode=0; s.linked=1; s.rgb[0]=s.rgb[1]=0xffffff; break;
+    case 5: s.shape[0]=Vinyl; s.effect=5; break;
+    case 6: s.shape[0]=Stop; s.effect=4; s.rgb[0]=0xb6bfcd; s.rgb[1]=0xff4747; break;
+    }
+    s.themeId=n; s.details=cfg.details; s.hide=cfg.hide;
+    cfg=s;
+}
+DWORD systemColor;
+bool motion;
+void environment() {
+    BOOL enabled=TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0);
+    motion=enabled;
+    DWORD light=0,size=4,accent=0;
+    BOOL opaque;
+    RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&size);
+    systemColor=light?0x202020:0xffffff;
+    if(cfg.color==2 && SUCCEEDED(DwmGetColorizationColor(&accent,&opaque))) systemColor=accent&0xffffff;
+}
+DWORD color(int slot) {
+    return cfg.color?systemColor:cfg.rgb[cfg.linked && slot==1?0:slot];
+}
+// Windows Imaging Component decodes both PNG and ICO into premultiplied BGRA.
+HICON imported(LPCWSTR path,int n,bool tint,DWORD rgb,int brightness) {
+    using namespace Volume;
+    Ref<IWICImagingFactory> factory;
+    Ref<IWICBitmapDecoder> decoder;
+    Ref<IWICBitmapFrameDecode> frame;
+    Ref<IWICBitmapScaler> scaler;
+    Ref<IWICFormatConverter> convert;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory.p))) ||
+        FAILED(factory->CreateDecoderFromFilename(path,nullptr,GENERIC_READ,WICDecodeMetadataCacheOnLoad,&decoder.p)) ||
+        FAILED(decoder->GetFrame(0,&frame.p)) || FAILED(factory->CreateBitmapScaler(&scaler.p)) ||
+        FAILED(scaler->Initialize(frame.p,n,n,WICBitmapInterpolationModeFant)) ||
+        FAILED(factory->CreateFormatConverter(&convert.p)) ||
+        FAILED(convert->Initialize(scaler.p,GUID_WICPixelFormat32bppPBGRA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom))) return nullptr;
+    BITMAPINFO b{};
+    b.bmiHeader={40,n,-n,1,32,BI_RGB,0,0,0,0,0};
+    BYTE* bits=nullptr;
+    auto bmp=CreateDIBSection(nullptr,&b,DIB_RGB_COLORS,(void**)&bits,nullptr,0);
+    auto mask=CreateBitmap(n,n,1,1,nullptr);
+    HICON icon=nullptr;
+    if (bmp && mask && SUCCEEDED(convert->CopyPixels(nullptr,4*n,4*n*n,bits))) {
+        for(int i=0;i<4*n*n;i+=4) for(int j=0;j<3;j++)
+            bits[i+j]=(tint?((rgb>>(8*j))&255)*bits[i+3]/255:bits[i+j])*brightness/100;
+        ICONINFO ii{TRUE,0,0,mask,bmp};
+        icon=CreateIconIndirect(&ii);
+    }
+    DeleteObject(mask); DeleteObject(bmp);
+    return icon;
+}
+}

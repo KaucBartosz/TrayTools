@@ -12,6 +12,8 @@ To avoid these probes, leave TrayNetwork uninstalled or do not launch it. To sto
 
 ## Local information and controls
 
+**TrayMediaControl** can show track details provided by the current Windows media session. Optional audio-reactive animations read the default playback mix locally, which can include other apps. Samples are processed in memory and are never saved or uploaded. Classic icons and decorative animations do not capture audio.
+
 The utilities use Windows APIs to access the devices, playback session, displays, pointer movements, network counters and shortcuts needed for their functions. Settings are stored per user in the registry or local configuration files. TrayNetwork also supports a portable INI file. TrayShortcut layouts and exported files can contain unencrypted paths, URLs, arguments and icons. Keep secrets out of them. Clipboard actions place the selected data on the Windows clipboard, subject to your Windows clipboard settings.
 
 **Start with Windows** creates a per-user Startup shortcut or, for TrayNetwork, a per-user Run entry. Turn it off in the manager or the relevant utility. Uninstallation may retain settings. To remove saved data, exit the tools, remove only their own settings under `HKCU\Software\TrayTools`, remove your TrayNetwork INI and delete any exports you no longer want.

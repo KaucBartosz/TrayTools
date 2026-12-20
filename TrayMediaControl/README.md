@@ -4,6 +4,12 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## New in 1.0.1
+
+Right-click the tray icon and choose **Appearance**. To try a moving waveform, select **Studio** under **Theme** and start a song. Choose **Audio level** to make the waveform follow your Windows output. Click **OK** to keep your changes or **Cancel** to undo them.
+
+The seven themes are Classic, Studio, Equalizer, Neon, Minimal, Vinyl and Recorder. Classic keeps the original green Play and blue Pause icons. Existing volume and startup settings carry over.
+
 ## First use
 
 Start a song or video in your usual player. Look near the clock or open the tray overflow. The icon shows **what the next click will do**. While music is playing, click the blue bars to pause. Click the green triangle to resume.
@@ -13,11 +19,40 @@ Start a song or video in your usual player. Look near the clock or open the tray
 | Gesture | Action |
 | --- | --- |
 | Left-click | Play or pause the media session selected by Windows |
-| Hover | Check the available action or see whether a session is available |
-| Right-click | Open volume and startup settings or exit |
+| Hover | Check the action, track details, playback time and app volume when available |
+| Right-click | Open appearance, volume and startup settings or exit |
 | Mouse wheel | Change the player's volume when wheel control is enabled |
 
 Session tracking requires Windows 10 version 1809 or later and a compatible player. If the tooltip shows **Media key** or **No active media session**, a click sends the system play/pause key. The player decides whether to respond.
+
+Play/pause uses the media session selected by Windows, including when a browser tab is in the background or its window is minimized. The player must continue to handle media commands. Left-click also works while Appearance is open.
+
+## Customize the icon
+
+The tray previews edits immediately. **Reset defaults** restores Classic. If you enable **Hide if no session**, run TrayMediaControl again to reopen Appearance when the icon is hidden.
+
+| Display | Playing | Paused | Stopped |
+| --- | --- | --- | --- |
+| Show action (default) | Pause icon | Play icon | Play icon |
+| Show status | Play icon | Pause icon | Square |
+| Animated | Selected effect in the Pause color | Play icon | Play icon |
+
+Clicking always toggles play/pause, even with a square icon. Breathing varies the brightness of the selected Pause icon. Turn on **Separate no-session icon** to customize the idle state. Otherwise it uses Play.
+
+- Pick from 22 built-in shapes for each row. **File...** loads a PNG or ICO by path. Keep the file in place. **Tint** uses the selected color and preserves transparency. Missing files fall back to built-in icons.
+- Click a color swatch or type six hexadecimal digits. **Link colors** applies the Play color to Pause. Choose one of eight palettes, automatic contrast for the Windows taskbar theme, or the Windows accent.
+
+## Animation and audio
+
+Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl or Breathing. **Decorative** plays a repeating animation without reading audio.
+
+- **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview inside the dialog simulates playback.
+- Equalizer, Audio waveform and Sound waves can use **Audio level**. **Frequency bands** measures separate frequencies for the equalizer and uses the level for the other two. Sensitivity controls the response. The equalizer supports 3, 5 or 7 bars. Rounded tips require 3 or 5 bars.
+- Reactive modes read the default multimedia output mix through WASAPI loopback. Other applications can affect it and a player routed elsewhere may be absent. Samples stay in memory. If capture is unavailable the animation uses decorative frames. Capture stops when playback pauses or the tray icon is managed by TrayShortcut.
+
+## Track details
+
+Hover to request the player, artist, title, reported playback position, duration and app volume. Availability depends on the player and mixer. Long text is shortened to fit the Windows tooltip. Disable the hover details in Appearance to show only the action.
 
 ## Adjust the player's volume
 
@@ -33,7 +68,7 @@ If the tooltip shows **No matching audio session**, TrayMediaControl could not i
 
 ## Startup and settings
 
-Right-click **Start with Windows** to toggle automatic startup. Turn it off before moving a portable copy. **Exit** closes TrayMediaControl. Wheel settings are saved per user under `HKCU\Software\TrayTools\TrayMediaControl`.
+Right-click **Start with Windows** to toggle automatic startup. Turn it off before moving a portable copy. **Exit** closes TrayMediaControl. Appearance and wheel settings are saved per user under `HKCU\Software\TrayTools\TrayMediaControl`.
 
 ## Build and test
 
@@ -43,3 +78,7 @@ Close TrayMediaControl and run these commands from the repository root with MinG
 .\TrayMediaControl\build.cmd
 .\TrayMediaControl\test.cmd
 ```
+
+Tests use a temporary registry key, read media session information and briefly sample the default output for a loopback diagnostic. They leave playback and volume unchanged.
+
+For an optional live playback check, run `.\Test.exe --clicks` from the TrayMediaControl directory while media is playing. This sends two tray click notifications and verifies that playback pauses and resumes.

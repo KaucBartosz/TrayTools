@@ -74,11 +74,15 @@ Manager* manager;
 Session* session;
 Request* request;
 Token token,managerToken;
-HICON playIcon,pauseIcon;
 bool watching;
 #include "Volume.h"
+#include "AppearanceDialog.h"
+#include "Details.h"
+constexpr UINT editAppearance=WM_APP+20;
+
 
 void detach() {
+    Details::cancel();
     Volume::source=Volume::Source{};
     if (!session) return;
     if (watching) session->remove_PlaybackInfoChanged(token);
@@ -101,8 +105,12 @@ void refresh(bool select) {
     LPCWSTR tip=!manager?L"TrayMediaControl · Media key":
         !session?L"TrayMediaControl · No active media session":
         status==4?L"TrayMediaControl · Pause":L"TrayMediaControl · Play";
-    if (!Tray::added || wcscmp(tip,Tray::data.szTip))
-        Tray::show(status==4?pauseIcon:playIcon,tip);
+    bool reset=select || !Tray::data.hIcon || Look::state!=status || Look::present!=bool(session);
+    Look::state=status;
+    Look::present=bool(session);
+    StringCchCopyW(Look::tip,128,tip);
+    if(reset) Look::rebuild();
+    else if(!Look::hidden && wcscmp(tip,Tray::data.szTip)) Tray::show(Tray::data.hIcon,tip);
 }
 void connect() {
     constexpr wchar_t name[]=L"Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager";
@@ -135,7 +143,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
     LRESULT response;
 
     if(Bridge::handle(h,msg,w,l,2,
-        [&]{Volume::stop();Tray::show(Tray::data.hIcon,Tray::data.szTip);},
+        [&]{Volume::stop();Look::rebuild();},
         [&]{PostMessageW(h,Tray::callback,1,WM_RBUTTONUP);},
         [&](const TrayActions::Request&){
             return Bridge::respond((HWND)w,Tray::data.hIcon,Tray::data.szTip);
@@ -155,12 +163,16 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
         }
         return tag;
     }
+    if(msg==Tray::created && Look::hidden) return 0;
     switch (msg) {
     case WM_APP:
-        playIcon=Tray::draw([](int x,int y){return x>=3 && x<=14 && abs(2*y-15)<=17-x?0x39cc99:0;});
-        pauseIcon=Tray::draw([](int x,int y){return y>=2 && y<=13 && ((x>=2 && x<=5)||(x>=10 && x<=13))?0x54b8ff:0;});
+        Look::load();
         Volume::load();
         connect(); return 0;
+    case editAppearance: Look::open(); return 0;
+    case WM_SETTINGCHANGE: case WM_THEMECHANGED: case WM_DWMCOLORIZATIONCOLORCHANGED:
+        if(Tray::data.hIcon) Look::rebuild();
+        return 0;
     case ready:
         if (request) {
             if (SUCCEEDED(request->GetResults(&manager)) && manager)
@@ -171,18 +183,24 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
         return 0;
     case changed: refresh(true); return 0;
     case playback: refresh(false); return 0;
-    case Volume::scroll: Volume::change((short)w); return 0;
+    case Volume::scroll: if(!Look::hidden) Volume::change((short)w); return 0;
     case WM_TIMER:
         if (w==Volume::hoverTimer) { Volume::hover(); return 0; }
-        if (w==Volume::tipTimer) { KillTimer(h,w); refresh(false); return 0; }
+        if (w==Volume::tipTimer) { KillTimer(h,w); Volume::showing=false; refresh(false); return 0; }
+        if (w==Details::poll) { Details::complete(); return 0; }
+        if (w==Look::tick) { if(Look::running) Look::draw(true); return 0; }
+        if (w==100 && Look::hidden) return 0;
         break;
     case Tray::callback:
+        if (l==WM_LBUTTONUP) { toggle(); return 0; }
+        if(Look::dialog) { if(l==WM_RBUTTONUP) SetForegroundWindow(Look::dialog); return 0; }
+        if(l==WM_MOUSEMOVE) Details::hover();
         if (l==WM_MOUSEMOVE && Volume::enabled && !Volume::hook) Volume::hover();
-        if (l==WM_LBUTTONUP) toggle();
         if (l==WM_RBUTTONUP) {
             auto m=CreatePopupMenu();
-            AppendMenuW(m,MF_GRAYED,0,Tray::data.szTip);
+            AppendMenuW(m,MF_GRAYED,0,Look::tip);
             Volume::stop();
+            AppendMenuW(m,0,3,L"Appearance...");
             AppendMenuW(m,Volume::enabled?MF_CHECKED:0,1,L"Adjust volume with the mouse wheel");
             HMENU steps=CreatePopupMenu();
             for (int i=1;i<=10;i++) {
@@ -197,10 +215,12 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
             int choice=Tray::menu(m);
             if (choice==1) Volume::toggleSetting();
             if (choice==2) startup.toggle(h);
+            if (choice==3) Look::open();
             if (choice>=11 && choice<=20) Volume::setStep(choice-10);
         }
         return 0;
     case WM_DESTROY:
+        Look::clear();
         Volume::stop();
         detach();
         if (manager) { manager->remove_CurrentSessionChanged(managerToken); manager->Release(); }
@@ -210,10 +230,12 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
     return Tray::fallback(h,msg,w,l);
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
+    if(auto existing=FindWindowW(L"TrayMediaControl",nullptr)) {
+        PostMessageW(existing,editAppearance,0,0);
+        return 0;
+    }
     HRESULT hr=RoInitialize(RO_INIT_MULTITHREADED);
     int result=Tray::run(instance,L"TrayMediaControl",proc);
-    if (playIcon) DestroyIcon(playIcon);
-    if (pauseIcon) DestroyIcon(pauseIcon);
     if (SUCCEEDED(hr)) RoUninitialize();
     return result;
 }

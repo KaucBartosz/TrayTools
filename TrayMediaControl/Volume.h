@@ -11,7 +11,7 @@ wchar_t key[128];
 constexpr auto key=L"Software\\TrayTools\\TrayMediaControl";
 #endif
 constexpr UINT scroll=WM_APP+10, hoverTimer=11, tipTimer=12;
-bool enabled;
+bool enabled,showing;
 int step=2;
 HHOOK hook;
 RECT rect;
@@ -177,6 +177,7 @@ void change(int delta,bool fromDrawer=false) {
     wchar_t tip[128];
     if (level<0) StringCchCopyW(tip,128,L"TrayMediaControl · No matching audio session");
     else StringCchPrintfW(tip,128,L"TrayMediaControl · App volume %d%%",level);
+    showing=true;
     Tray::show(Tray::data.hIcon,tip);
     SetTimer(Tray::hwnd,tipTimer,1500,nullptr);
 }

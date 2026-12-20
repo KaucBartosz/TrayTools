@@ -1,9 +1,104 @@
 #define TRAY_SETTINGS_TEST
-#include "TrayMediaControl.cpp"
 #include <cstdio>
+#include <windows.h>
+static int mediaKeys;
+static UINT testInput(UINT count,INPUT* keys,int) {
+    if(count==2 && keys[0].ki.wVk==VK_MEDIA_PLAY_PAUSE && keys[1].ki.dwFlags==KEYEVENTF_KEYUP)
+        ++mediaKeys;
+    return count;
+}
+#define SendInput testInput
+#include "TrayMediaControl.cpp"
+#undef SendInput
 #include <initializer_list>
 #include <cassert>
-int wmain() {
+void appearanceTests() {
+    using namespace Look;
+    DWORD rgb=0;
+    assert(parse(L"#00ffBA",rgb) && rgb==0xffba);
+    assert(!parse(L"123",rgb) && !parse(L"00000g",rgb));
+    assert(shapeFor(4,true)==Pause && shapeFor(5,true)==Play && shapeFor(0,false)==Play);
+    cfg.mode=1;
+    assert(shapeFor(4,true)==Play && shapeFor(5,true)==Pause && shapeFor(3,true)==Stop);
+    for(unsigned i=0;i<ARRAYSIZE(themes);i++) { theme(i); assert(cfg.valid()); }
+    theme(1);
+    assert(shapeFor(4,true)==Wave && shapeFor(0,false)==Note);
+    cfg.rgb[2]=0x123456;
+    assert(save());
+    cfg=Settings{};
+    load();
+    assert(cfg.rgb[2]==0x123456 && cfg.effect==1);
+    cfg.effect=77;
+    assert(!save());
+    cfg=Settings{};
+    for(int s=0;s<Custom;s++) {
+        int count=0;
+        for(int x=0;x<16;x++) for(int y=0;y<16;y++) count+=pixel(s,x,y,0,false);
+        assert(count && count<256);
+        HICON icon=render(0,s,0);
+        assert(icon && DestroyIcon(icon));
+    }
+    HICON custom=imported(L"..\\TrayAudio\\ikony\\01.ico",16,true,0xff00ff,100);
+    assert(custom && DestroyIcon(custom));
+    custom=imported(L"..\\TrayAudio\\ikony\\zestawienie.png",32,false,0,100);
+    assert(custom && DestroyIcon(custom));
+    Bridge::hidden=true;
+    auto h=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(200),nullptr,settings,0);
+    assert(h && GetDlgItem(h,73));
+    proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
+    assert(mediaKeys==1);
+    select(10,2);
+    SendMessageW(h,WM_COMMAND,MAKEWPARAM(10,CBN_SELCHANGE),0);
+    assert(cfg.mode==2 && cfg.rgb[1]==0x1db954);
+    SetDlgItemTextW(h,50,L"#abcdef");
+    assert(cfg.rgb[0]==0xabcdef);
+    SendDlgItemMessageW(h,90,BM_CLICK,0,0);
+    assert(cfg.mode==0 && cfg.rgb[0]==0x39cc99);
+    DestroyWindow(h);
+    dialog=nullptr;
+    proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
+    assert(mediaKeys==2);
+    theme(2);
+    present=true; state=4;
+    rebuild();
+    assert(!running);
+    clear();
+    DWORD gdi=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
+    DWORD user=GetGuiResources(GetCurrentProcess(),GR_USEROBJECTS);
+    for(unsigned i=0;i<ARRAYSIZE(effects);i++) {
+        cfg.effect=i;
+        rebuild();
+        for(int j=0;j<frames*2;j++) draw(true);
+        for(auto icon:cache) assert(icon);
+        proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
+        assert(mediaKeys==3+int(i));
+    }
+    cfg=Settings{}; state=0; present=false;
+    clear();
+    assert(GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS)<=gdi);
+    assert(GetGuiResources(GetCurrentProcess(),GR_USEROBJECTS)<=user);
+    Bridge::hidden=false;
+    puts("Appearance, settings, icon rendering and dialog OK");
+}
+int playbackState() {
+    Volume::Ref<Playback> info;
+    int status=0;
+    if(session && SUCCEEDED(session->GetPlaybackInfo(&info.p)) && info.p)
+        info->get_PlaybackStatus(&status);
+    return status;
+}
+bool clickAndWait(int expected) {
+    proc(Tray::hwnd,Tray::callback,1,WM_LBUTTONUP);
+    for(int i=0;i<60;i++) {
+        Sleep(50);
+        MSG msg;
+        while(PeekMessageW(&msg,Tray::hwnd,WM_TIMER,WM_TIMER,PM_REMOVE))
+            proc(Tray::hwnd,msg.message,msg.wParam,msg.lParam);
+        if(playbackState()==expected) return true;
+    }
+    return false;
+}
+int wmain(int argc,wchar_t** argv) {
     Volume::Wheel wheel;
     assert(!wheel.steps(60,100));
     assert(wheel.steps(60,110)==1);
@@ -31,7 +126,6 @@ int wmain() {
         Volume::load();
         assert(Volume::step==step);
     }
-    assert(RegDeleteKeyW(HKEY_CURRENT_USER,Volume::key)==ERROR_SUCCESS);
     puts("Step save/load OK");
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 1;
     for (auto app:{L"TrayAudio",L"TrayMediaControl"}) {
@@ -47,6 +141,8 @@ int wmain() {
         DestroyMenu(popup);
     }
     Tray::hwnd=CreateWindowW(L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+    appearanceTests();
+    assert(RegDeleteKeyW(HKEY_CURRENT_USER,Volume::key)==ERROR_SUCCESS);
     connect();
     MSG msg;
     for (int i=0;i<100 && !manager;i++) {
@@ -54,8 +150,27 @@ int wmain() {
         else Sleep(50);
     }
     printf("Manager %d, current session %d, subscribed %d\n",!!manager,!!session,watching);
-    if (session) printf("Mixer read-only: %d\n",Volume::volume(0));
+    if (session) {
+        printf("Mixer read-only: %d\n",Volume::volume(0));
+        Details::hover();
+        for(int i=0;i<40 && Details::pending;i++) { Sleep(50); Details::complete(); }
+        printf("Extended tooltip: %d\n",!!wcscmp(Tray::data.szTip,Look::tip));
+    }
+    if(Meter::read(5,50,true)) {
+        Sleep(120);
+        bool ok=Meter::read(5,50,true);
+        printf("Loopback: %d, rate: %d, channels: %d\n",ok,Meter::rate,Meter::channels);
+        for(int i=0;i<5;i++) assert(Meter::levels[i]>=0 && Meter::levels[i]<=1);
+    } else puts("Loopback unavailable");
     int result=(!manager || (session && !watching));
+    if(argc==2 && !wcscmp(argv[1],L"--clicks")) {
+        if(playbackState()==4) {
+            bool paused=clickAndWait(5);
+            bool resumed=paused && clickAndWait(4);
+            printf("Live clicks: paused=%d resumed=%d\n",paused,resumed);
+            if(!resumed) result=1;
+        } else puts("Live clicks skipped: no playing session");
+    }
     proc(Tray::hwnd,WM_DESTROY,0,0);
     RoUninitialize();
     return result;

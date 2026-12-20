@@ -1,0 +1,200 @@
+#pragma once
+#include <commdlg.h>
+#include "Icons.h"
+
+namespace Look {
+HWND dialog;
+bool filling;
+int preview;
+HICON previewFrames[frames];
+void clearPreview() {
+    for(auto& icon:previewFrames) {
+        if(icon) DestroyIcon(icon);
+        icon=nullptr;
+    }
+}
+constexpr int gains[]={10,25,50,75,100};
+void add(int id,LPCWSTR text) { SendDlgItemMessageW(dialog,id,CB_ADDSTRING,0,(LPARAM)text); }
+void select(int id,int item) { SendDlgItemMessageW(dialog,id,CB_SETCURSEL,item,0); }
+void enable(int id,bool on) { EnableWindow(GetDlgItem(dialog,id),on); }
+void fill(int themeIndex=-1) {
+    filling=true;
+    cfg.themeId=themeIndex<0?int(ARRAYSIZE(themes)):themeIndex;
+    select(10,cfg.themeId);
+    select(11,cfg.mode);
+    int palette=ARRAYSIZE(palettes);
+    for(int i=0;i<int(ARRAYSIZE(palettes));i++)
+        if(cfg.rgb[0]==palettes[i].play && cfg.rgb[1]==palettes[i].pause) palette=i;
+    select(12,palette);
+    select(13,cfg.color); select(14,cfg.effect); select(15,cfg.source);
+    select(16,cfg.fps-5); select(17,(cfg.bars-3)/2);
+    for(int i=0;i<5;i++) if(gains[i]==cfg.gain) select(18,i);
+    int flags[]={cfg.linked,cfg.idle,cfg.hide,cfg.animate,cfg.rounded,cfg.details};
+    for(int i=0;i<6;i++) CheckDlgButton(dialog,80+i,flags[i]);
+    for(int i=0;i<3;i++) {
+        select(20+i,cfg.shape[i]);
+        CheckDlgButton(dialog,40+i,cfg.tint[i]);
+        enable(40+i,cfg.shape[i]==Custom);
+        wchar_t hex[9];
+        StringCchPrintfW(hex,9,L"#%06lX",cfg.rgb[i==1 && cfg.linked?0:i]);
+        SetDlgItemTextW(dialog,50+i,hex);
+        enable(50+i,!cfg.color && !(i==1 && cfg.linked));
+        enable(60+i,!cfg.color && !(i==1 && cfg.linked));
+    }
+    bool audio=cfg.effect<=2;
+    enable(15,audio); enable(18,audio && cfg.source);
+    enable(17,!cfg.effect); enable(84,!cfg.effect && cfg.bars<7);
+    filling=false;
+}
+bool parse(LPCWSTR s,DWORD& rgb) {
+    if(*s=='#') s++;
+    if(wcslen(s)!=6) return false;
+    for(int i=0;i<6;i++) if(!iswxdigit(s[i])) return false;
+    rgb=wcstoul(s,nullptr,16);
+    return true;
+}
+bool readHex(int i) {
+    wchar_t text[10]{};
+    GetDlgItemTextW(dialog,50+i,text,10);
+    return parse(text,cfg.rgb[i]);
+}
+DWORD reverseRGB(DWORD rgb) { return RGB(GetBValue(rgb),GetGValue(rgb),GetRValue(rgb)); }
+bool browse(int i) {
+    wchar_t file[MAX_PATH]{};
+    OPENFILENAMEW o{};
+    o.lStructSize=sizeof(o); o.hwndOwner=dialog;
+    o.lpstrFilter=L"Images (*.png, *.ico)\0*.png;*.ico\0";
+    o.lpstrFile=file; o.nMaxFile=MAX_PATH; o.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetOpenFileNameW(&o)) return false;
+    HICON icon=imported(file,16,false,0,100);
+    if(!icon) { MessageBoxW(dialog,L"Cannot read this image.",L"Appearance",MB_ICONWARNING); return false; }
+    DestroyIcon(icon);
+    StringCchCopyW(cfg.file[i],MAX_PATH,file);
+    cfg.shape[i]=Custom;
+    return true;
+}
+void paint(DRAWITEMSTRUCT& d) {
+    int id=d.CtlID;
+    bool swatch=id<70,playing=id==73;
+    int slot=playing?slotFor(4,true):id%10;
+    auto brush=CreateSolidBrush(swatch?reverseRGB(color(slot)):0x302820);
+    FillRect(d.hDC,&d.rcItem,brush);
+    DeleteObject(brush);
+    if(swatch) {
+        DrawEdge(d.hDC,&d.rcItem,d.itemState&ODS_SELECTED?EDGE_SUNKEN:EDGE_RAISED,BF_RECT);
+        if(d.itemState&ODS_FOCUS) DrawFocusRect(d.hDC,&d.rcItem);
+        return;
+    }
+    int frame=playing && cfg.mode==2 && cfg.animate && motion?preview:0;
+    HICON h=playing?previewFrames[frame]:nullptr;
+    if(!h) h=render(slot,playing?shapeFor(4,true):cfg.shape[slot],frame,false,playing && cfg.mode==2 && cfg.effect==6);
+    if(h) {
+        int n=GetSystemMetrics(SM_CXSMICON);
+        DrawIconEx(d.hDC,(d.rcItem.right-n)/2,(d.rcItem.bottom-n)/2,h,n,n,0,nullptr,DI_NORMAL);
+        if(playing) previewFrames[frame]=h;
+        else DestroyIcon(h);
+    }
+}
+void update() {
+    clearPreview();
+    rebuild();
+    KillTimer(dialog,1);
+    if(cfg.mode==2 && cfg.animate && motion) SetTimer(dialog,1,1000/cfg.fps,nullptr);
+    for(int id=60;id<=73;id++) if(id<=62 || id>=70) InvalidateRect(GetDlgItem(dialog,id),nullptr,FALSE);
+}
+INT_PTR CALLBACK settings(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    if(msg==WM_INITDIALOG) {
+        dialog=h;
+        for(auto s:themes) add(10,s);
+        add(10,L"Custom");
+        for(auto s:modes) add(11,s);
+        for(auto p:palettes) add(12,p.name);
+        add(12,L"Custom");
+        for(auto s:colors) add(13,s);
+        for(auto s:animations) add(14,s);
+        for(auto s:sources) add(15,s);
+        wchar_t label[16];
+        for(int i=5;i<=15;i++) { StringCchPrintfW(label,16,L"%d fps",i); add(16,label); }
+        for(int i=3;i<=7;i+=2) { StringCchPrintfW(label,16,L"%d",i); add(17,label); }
+        for(int i:gains) { StringCchPrintfW(label,16,L"%d",i); add(18,label); }
+        for(int i=0;i<3;i++) {
+            for(auto s:shapes) add(20+i,s);
+            SendDlgItemMessageW(h,50+i,EM_SETLIMITTEXT,7,0);
+        }
+        fill(cfg.themeId); update(); return TRUE;
+    }
+    if(msg==WM_DESTROY) { clearPreview(); return TRUE; }
+    if(msg==WM_DRAWITEM) { paint(*(DRAWITEMSTRUCT*)l); return TRUE; }
+    if(msg==WM_TIMER) { preview=(preview+1)%frames; InvalidateRect(GetDlgItem(h,73),nullptr,FALSE); return TRUE; }
+    if(msg==WM_CLOSE) { EndDialog(h,IDCANCEL); return TRUE; }
+    if(msg!=WM_COMMAND || filling) return FALSE;
+    int id=LOWORD(w),event=HIWORD(w),i=id%10;
+    if(id==IDCANCEL) { EndDialog(h,id); return TRUE; }
+    if(id==IDOK) {
+        for(int j=0;j<3;j++) if(IsWindowEnabled(GetDlgItem(h,50+j)) && !readHex(j)) {
+            MessageBoxW(h,L"Enter six hexadecimal digits, e.g. #39CC99.",L"Appearance",MB_ICONWARNING);
+            SetFocus(GetDlgItem(h,50+j)); return TRUE;
+        }
+        if(save()) EndDialog(h,id);
+        else MessageBoxW(h,L"Could not save settings.",L"Appearance",MB_ICONWARNING);
+        return TRUE;
+    }
+    int themeIndex=-1;
+    if(id>=50 && id<=52 && event==EN_CHANGE) {
+        if(readHex(i)) {
+            cfg.themeId=ARRAYSIZE(themes);
+            select(10,cfg.themeId); select(12,ARRAYSIZE(palettes));
+            if(!i && cfg.linked) {
+                filling=true;
+                wchar_t hex[9]; StringCchPrintfW(hex,9,L"#%06lX",cfg.rgb[0]);
+                SetDlgItemTextW(h,51,hex); filling=false;
+            }
+            update();
+        }
+        return TRUE;
+    }
+    if(id>=10 && id<=22 && event==CBN_SELCHANGE) {
+        int n=SendDlgItemMessageW(h,id,CB_GETCURSEL,0,0);
+        if(n<0) return TRUE;
+        switch(id) {
+        case 10: if(n<int(ARRAYSIZE(themes))) theme(themeIndex=n); break;
+        case 11: cfg.mode=n; break;
+        case 12: if(n<int(ARRAYSIZE(palettes))) {
+            cfg.rgb[0]=palettes[n].play; cfg.rgb[1]=palettes[n].pause; cfg.color=cfg.linked=0;
+        } break;
+        case 13: cfg.color=n; break;
+        case 14: cfg.effect=n; cfg.mode=2; break;
+        case 15: cfg.source=n; break;
+        case 16: cfg.fps=n+5; break;
+        case 17: cfg.bars=3+2*n; break;
+        case 18: cfg.gain=gains[n]; break;
+        default: if(n==Custom && !*cfg.file[i]) browse(i); else cfg.shape[i]=n;
+        }
+    } else if(event==BN_CLICKED) {
+        if(id==90) { cfg=Settings{}; themeIndex=0; }
+        else if(id>=30 && id<=32) { if(!browse(i)) return TRUE; }
+        else if(id>=40 && id<=42) cfg.tint[i]=IsDlgButtonChecked(h,id);
+        else if(id>=60 && id<=62) {
+            static COLORREF custom[16]{};
+            CHOOSECOLORW c{};
+            c.lStructSize=sizeof(c); c.hwndOwner=h; c.lpCustColors=custom;
+            c.rgbResult=reverseRGB(cfg.rgb[i]); c.Flags=CC_FULLOPEN|CC_RGBINIT;
+            if(!ChooseColorW(&c)) return TRUE;
+            cfg.rgb[i]=reverseRGB(c.rgbResult);
+        } else if(id>=80 && id<=85) {
+            int* flags[]={&cfg.linked,&cfg.idle,&cfg.hide,&cfg.animate,&cfg.rounded,&cfg.details};
+            *flags[i]=IsDlgButtonChecked(h,id);
+        } else return FALSE;
+    } else return FALSE;
+    if(id==22 || id==32 || id==42 || id==62) cfg.idle=1;
+    fill(themeIndex); update(); return TRUE;
+}
+void open() {
+    if(dialog) { SetForegroundWindow(dialog); return; }
+    Settings old=cfg;
+    auto result=DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(200),Tray::hwnd,settings,0);
+    dialog=nullptr;
+    if(result!=IDOK) cfg=old;
+    rebuild();
+}
+}

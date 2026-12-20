@@ -19,7 +19,7 @@ Run individual executables directly or use the [optional Windows installer](Inst
 | Tool | Left-click | Right-click |
 | --- | --- | --- |
 | [TrayAudio](TrayAudio/README.md) | Switch outputs or cycle favorites | Configure profiles, tray mode and volume controls |
-| [TrayMediaControl](TrayMediaControl/README.md) | Play or pause the current media session | Set the mouse wheel volume step |
+| [TrayMediaControl](TrayMediaControl/README.md) | Play or pause the current media session | Customize icons, animations and volume steps |
 | [TrayProjector](TrayProjector/README.md) | Duplicate or extend the desktop | Choose a display mode or enable automatic recovery |
 | [TrayNetwork](TrayNetwork/README.md) | Open a live traffic graph and connection statistics | Configure monitoring, icons, and notifications |
 | [TrayPointer](TrayPointer/README.md) | Toggle Halo, Laser dot, or Circle | Find the cursor and configure shake detection, cursor growth, and click indicators |
@@ -49,7 +49,9 @@ Right-click **Profiles and favorites** to name devices, set activation volume an
 
 ## TrayMediaControl
 
-The icon shows the action available on click. A green triangle plays or resumes media. Blue bars pause it. The tool follows the media session selected by Windows. If no session is available, clicking sends the system play/pause key. Session tracking requires Windows 10 version 1809 or later and a compatible player.
+By default, a green triangle plays or resumes media and blue bars pause it. Right-click the icon and choose [Appearance](TrayMediaControl/README.md#customize-the-icon) to change colors, import icons or try an animated waveform. Hover for track details and app volume when available.
+
+The tool follows the media session selected by Windows. If no session is available, clicking sends the system play/pause key. Session tracking requires Windows 10 version 1809 or later and a compatible player.
 
 Enable **Adjust volume with the mouse wheel** and scroll over the icon. **Volume step** sets the change per notch from 1 to 10 percentage points, with a default of 2. Every full notch counts, even during rapid scrolling. Volume stays between 0% and 100%.
 
@@ -110,4 +112,4 @@ Each script writes the executable into its own project folder. Only the matching
 
 ## Code signing policy
 
-Version 1.0.0 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.
+Version 1.0.1 is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the planned SignPath Foundation integration, project roles and verification process. The [privacy policy](PRIVACY.md) describes local settings and TrayNetwork's default network probes.

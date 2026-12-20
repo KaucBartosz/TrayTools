@@ -1,0 +1,63 @@
+#include <windows.h>
+#define TRAY_APP TrayMediaControl
+#include "../TrayVersion.rc"
+#define LIST(id,x,y,w) COMBOBOX id,x,y,w,150,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+#define CHECK(text,id,x,y,w) CONTROL text,id,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,x,y,w,12
+
+200 DIALOGEX 0,0,368,334
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "TrayMediaControl  -  Appearance"
+FONT 9,"Segoe UI"
+BEGIN
+ LTEXT "Theme",-1,12,10,40,11
+ LIST(10,55,8,105)
+ LTEXT "Display",-1,182,10,46,11
+ LIST(11,230,8,126)
+ GROUPBOX "Icons and colors",-1,8,29,352,122
+ LTEXT "Play",-1,16,47,45,11
+ LTEXT "Pause",-1,16,68,45,11
+ LTEXT "No session",-1,16,89,48,11
+ LIST(20,66,45,90)
+ LIST(21,66,66,90)
+ LIST(22,66,87,90)
+ PUSHBUTTON "File...",30,160,44,33,15
+ PUSHBUTTON "File...",31,160,65,33,15
+ PUSHBUTTON "File...",32,160,86,33,15
+ CHECK("Tint",40,198,46,32)
+ CHECK("Tint",41,198,67,32)
+ CHECK("Tint",42,198,88,32)
+ EDITTEXT 50,232,45,51,14,ES_AUTOHSCROLL
+ EDITTEXT 51,232,66,51,14,ES_AUTOHSCROLL
+ EDITTEXT 52,232,87,51,14,ES_AUTOHSCROLL
+ CONTROL "Play color",60,"Button",BS_OWNERDRAW | WS_TABSTOP,288,44,29,15
+ CONTROL "Pause color",61,"Button",BS_OWNERDRAW | WS_TABSTOP,288,65,29,15
+ CONTROL "Idle color",62,"Button",BS_OWNERDRAW | WS_TABSTOP,288,86,29,15
+ CONTROL "",70,"Static",SS_OWNERDRAW,324,43,26,17
+ CONTROL "",71,"Static",SS_OWNERDRAW,324,64,26,17
+ CONTROL "",72,"Static",SS_OWNERDRAW,324,85,26,17
+ LTEXT "Palette",-1,16,110,44,11
+ LIST(12,66,108,90)
+ LIST(13,160,108,123)
+ CHECK("Link colors",80,288,109,66)
+ CHECK("Separate no-session icon",81,16,130,135)
+ CHECK("Hide if no session (relaunch to edit)",82,160,130,190)
+ GROUPBOX "Playback animation",-1,8,156,352,111
+ CHECK("Enable motion",83,16,172,80)
+ LIST(14,101,170,102)
+ LIST(15,211,170,139)
+ LTEXT "Speed",-1,16,195,40,11
+ LIST(16,54,193,52)
+ LTEXT "Bars",-1,116,195,30,11
+ LIST(17,145,193,38)
+ CHECK("Rounded",84,192,194,61)
+ LTEXT "Sensitivity",-1,255,195,50,11
+ LIST(18,305,193,45)
+ LTEXT "Select Animated to replace Pause during playback. Motion follows Windows settings.",-1,16,216,334,18
+ LTEXT "Audio modes use the default output mix for bars, waveform and sound waves. Other apps can affect the animation.",-1,16,237,334,24
+ CHECK("Show player, track, time and volume on hover",85,12,277,236)
+ CONTROL "",73,"Static",SS_OWNERDRAW,318,273,32,22
+ LTEXT "Playing",-1,273,279,40,11
+ PUSHBUTTON "Reset defaults",90,10,307,80,18
+ DEFPUSHBUTTON "OK",IDOK,239,307,56,18
+ PUSHBUTTON "Cancel",IDCANCEL,300,307,58,18
+END
