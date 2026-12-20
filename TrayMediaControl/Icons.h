@@ -1,5 +1,6 @@
 #pragma once
 #include "Appearance.h"
+#include "Silhouettes.h"
 
 namespace Look {
 constexpr int frames=24;
@@ -34,6 +35,13 @@ DWORD bunnyPixel(int x,int y,int frame) {
     int star=(23-frame)%12;
     if(abs(x-star)+abs(y-(frame<12?2:13))<=(frame%6==2)) return 0xffe98a;
     return 0;
+}
+static_assert(ARRAYSIZE(silhouettes)==Butterfly-ShadowApple+1);
+static_assert(ARRAYSIZE(silhouettes[0])==frames);
+DWORD shadowPixel(int shape,int x,int y,int frame) {
+    auto row=silhouettes[shape-ShadowApple][frame][y];
+    // Tray::draw treats zero as transparent. Keep black opaque.
+    return (row & (0x8000u>>x)) ? 0xffffffffu : 0xff000000u;
 }
 bool pixel(int shape,int x,int y,int frame,bool live) {
     double t=frame*6.2831853/frames;
@@ -89,6 +97,8 @@ bool pixel(int shape,int x,int y,int frame,bool live) {
 }
 HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false) {
     if(shape==RainbowBunny) return Tray::draw([=](int x,int y){return bunnyPixel(x,y,frame);});
+    if(shape>=ShadowApple && shape<=Butterfly)
+        return Tray::draw([=](int x,int y){return shadowPixel(shape,x,y,frame);});
     DWORD rgb=color(slot);
     int brightness=breathe?int(70+30*cos(frame*6.2831853/frames)):100;
     if(shape==Custom) {

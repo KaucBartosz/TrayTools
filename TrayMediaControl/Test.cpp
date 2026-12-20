@@ -18,6 +18,20 @@ void appearanceTests() {
     assert(parse(L"#00ffBA",rgb) && rgb==0xffba);
     assert(!parse(L"123",rgb) && !parse(L"00000g",rgb));
     assert(shapeFor(4,true)==Pause && shapeFor(5,true)==Play && shapeFor(0,false)==Play);
+    cfg.mode=2;
+    for(int shape=ShadowApple;shape<=Butterfly;shape++) {
+        for(unsigned i=0;i<ARRAYSIZE(effects);i++) if(effects[i]==shape) cfg.effect=i;
+        assert(cfg.valid() && shapeFor(4,true)==shape && shapeFor(5,true)==Play);
+        for(int f=0;f<frames;f++) {
+            int white=0;
+            for(int x=0;x<16;x++) for(int y=0;y<16;y++) {
+                DWORD p=shadowPixel(shape,x,y,f);
+                assert(p==0xff000000u || p==0xffffffffu);
+                white+=p==0xffffffffu;
+            }
+            assert(white>0 && white<256);
+        }
+    }
     cfg.mode=1;
     assert(shapeFor(4,true)==Play && shapeFor(5,true)==Pause && shapeFor(3,true)==Stop);
     for(unsigned i=0;i<ARRAYSIZE(themes);i++) { theme(i); assert(cfg.valid()); }

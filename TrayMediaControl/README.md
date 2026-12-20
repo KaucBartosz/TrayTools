@@ -4,6 +4,10 @@
 
 Play or pause media and adjust the player's volume from the Windows notification area. Run [TrayMediaControl.exe](TrayMediaControl.exe) on Windows 10 or 11 x64, or select TrayMediaControl in the [TrayTools installer](../Installer/README.md).
 
+## New in 1.2.0
+
+Choose **Appearance → Animated** to try four black-and-white animations — **Shadow Apple**, **Pirouette**, **Eye** and **Butterfly**.
+
 ## New in 1.1.0
 
 Choose **Appearance → Animated → Rainbow Bunny** for a full-color pixel bunny with a waving rainbow trail during playback.
@@ -41,7 +45,7 @@ The tray previews edits immediately. **Reset defaults** restores Classic. If you
 | --- | --- | --- | --- |
 | Show action (default) | Pause icon | Play icon | Play icon |
 | Show status | Play icon | Pause icon | Square |
-| Animated | Selected effect in the Pause color or Rainbow Bunny in full color | Play icon | Play icon |
+| Animated | Selected effect in the Pause color or its own palette | Play icon | Play icon |
 
 Clicking always toggles play/pause, even with a square icon. Breathing varies the brightness of the selected Pause icon. Turn on **Separate no-session icon** to customize the idle state. Otherwise it uses Play.
 
@@ -54,13 +58,17 @@ Try **Circle play** and **Circle pause**, then choose the **Sunset** palette. Le
 
 ## Animation and audio
 
-Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing or Rainbow Bunny. **Decorative** plays a repeating animation without reading audio.
+Choose **Animated** and select Equalizer, Audio waveform, Sound waves, Sine wave, Pulse, Vinyl, Breathing, Rainbow Bunny, Shadow Apple, Pirouette, Eye or Butterfly. **Decorative** plays a repeating animation without reading audio.
 
 ![Enlarged previews of the first seven effects at 10 fps](docs/effects.gif)
 
 **Rainbow Bunny** uses its own colors and leaves a waving rainbow trail during playback.
 
 ![Rainbow Bunny at 10 fps](docs/rainbow-bunny.gif)
+
+**Shadow Apple** alternates between a floating apple and a bird in flight. **Pirouette**, **Eye** and **Butterfly** use the same black and white palette with different transitions.
+
+![Shadow Apple, Pirouette, Eye and Butterfly at 10 fps](docs/shadow-effects.gif)
 
 - **Animated** offers 5–15 frames per second. Turn off **Enable motion** to freeze the effect. Windows reduced motion also freezes it. The preview inside the dialog simulates playback.
 - Equalizer, Audio waveform and Sound waves can use **Audio level**. **Frequency bands** measures separate frequencies for the equalizer and uses the level for the other two. Sensitivity controls the response. The equalizer supports 3, 5 or 7 bars. Rounded tips require 3 or 5 bars.
