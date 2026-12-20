@@ -5,13 +5,14 @@
 
 namespace Look {
 enum Shape { Play,Pause,Stop,Outline,OutlinePause,Circle,CirclePause,Double,Note,Notes,
-             Bars,Flat,Wave,Sine,Pulse,Speaker,Loud,Small,Square,Record,Disc,Vinyl,Custom };
+             Bars,Flat,Wave,Sine,Pulse,Speaker,Loud,Small,Square,Record,Disc,Vinyl,Custom,RainbowBunny };
 constexpr LPCWSTR shapes[]={L"Triangle",L"Pause",L"Stop",L"Outline play",L"Outline pause",
     L"Circle play",L"Circle pause",L"Double play",L"Note",L"Double note",L"Equalizer",
     L"Flat line",L"Waveform",L"Sine",L"Pulse",L"Speaker",L"Sound waves",L"Mini play",
     L"Mini stop",L"Record",L"Disc",L"Vinyl",L"Custom file"};
-constexpr int effects[]={Bars,Wave,Loud,Sine,Pulse,Vinyl,-1};
-constexpr LPCWSTR animations[]={L"Equalizer",L"Audio waveform",L"Sound waves",L"Sine wave",L"Pulse",L"Vinyl",L"Breathing"};
+constexpr int effects[]={Bars,Wave,Loud,Sine,Pulse,Vinyl,-1,RainbowBunny};
+constexpr LPCWSTR animations[]={L"Equalizer",L"Audio waveform",L"Sound waves",L"Sine wave",L"Pulse",L"Vinyl",L"Breathing",L"Rainbow Bunny"};
+static_assert(ARRAYSIZE(effects)==ARRAYSIZE(animations));
 constexpr LPCWSTR modes[]={L"Show action",L"Show status",L"Animated"};
 constexpr LPCWSTR sources[]={L"Decorative",L"Audio level",L"Frequency bands"};
 constexpr LPCWSTR colors[]={L"Manual",L"Windows contrast",L"Windows accent"};

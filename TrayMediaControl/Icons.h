@@ -3,6 +3,38 @@
 
 namespace Look {
 constexpr int frames=24;
+DWORD bunnyPixel(int x,int y,int frame) {
+    constexpr char sprite[][12]={
+        "...##..##..",
+        "..#ww##ww#.",
+        "..#wp##pw#.",
+        "..#wp##pw#.",
+        "...#wwwww#.",
+        "..#wwwwwww#",
+        ".#www#ww#w#",
+        "#wwpwwwwwp#",
+        "#wwwwwwwww#",
+        ".#sswwwws#.",
+        "..#ww##ww#.",
+        "...##..##.."
+    };
+    constexpr DWORD rainbow[]={0xff4065,0xff9638,0xffe54a,0x42eb89,0x35caff,0xb577ff};
+    constexpr int wave[]={0,0,1,1,0,0,-1,-1};
+    int row=y-2-wave[frame%8];
+    if(x>=5 && unsigned(row)<ARRAYSIZE(sprite)) {
+        switch(sprite[row][x-5]) {
+        case '#':return 0x291937;
+        case 'w':return 0xfff9ef;
+        case 'p':return 0xff83ac;
+        case 's':return 0xc4baff;
+        }
+    }
+    int stripe=y-5-wave[(frame+x/2+5)%8];
+    if(x<9 && unsigned(stripe)<ARRAYSIZE(rainbow)) return rainbow[stripe];
+    int star=(23-frame)%12;
+    if(abs(x-star)+abs(y-(frame<12?2:13))<=(frame%6==2)) return 0xffe98a;
+    return 0;
+}
 bool pixel(int shape,int x,int y,int frame,bool live) {
     double t=frame*6.2831853/frames;
     int u=x-8,v=y-8,d=u*u+v*v;
@@ -56,6 +88,7 @@ bool pixel(int shape,int x,int y,int frame,bool live) {
     }
 }
 HICON render(int slot,int shape,int frame,bool live=false,bool breathe=false) {
+    if(shape==RainbowBunny) return Tray::draw([=](int x,int y){return bunnyPixel(x,y,frame);});
     DWORD rgb=color(slot);
     int brightness=breathe?int(70+30*cos(frame*6.2831853/frames)):100;
     if(shape==Custom) {
